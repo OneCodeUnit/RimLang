@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <Using Include="Xunit" />
+    <None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- These references run the fixtures against the original code before it is imported. -->
+  <ItemGroup>
+    <ProjectReference Include="../../../RimLang.Core/RimLang.Core.csproj" />
+    <Compile Include="../../../RimLang.ModKit/Logic/FileTool.cs" Link="Reference/ModKit/FileTool.cs" />
+    <Compile Include="../../../RimLang.UpdateGameText/GameTextSettings.cs" Link="Reference/UpdateGameText/GameTextSettings.cs" />
+    <Compile Include="../../../RimLang.UpdateGameText/Logic/*.cs" Link="Reference/UpdateGameText/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Keep BOMs, code pages and line endings in the byte-for-byte migration fixtures.
+tests/RimLang.Baseline.Tests/Fixtures/Encoding/*.xml -text -diff
+tests/RimLang.Baseline.Tests/Fixtures/GameUpdate/archive.zip binary
