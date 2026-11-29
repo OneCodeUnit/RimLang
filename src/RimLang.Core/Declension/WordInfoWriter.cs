@@ -64,7 +64,7 @@ public static class WordInfoWriter
     /// чтобы при следующем запуске они попали в список снова.
     /// </summary>
     /// <returns>Сколько слов записано.</returns>
-    public static int Append(string wordInfoPath, IReadOnlyList<DeclinedWord> words)
+    public static int Append(string wordInfoPath, IReadOnlyList<DeclinedWord> words, Action<string>? validateFile = null)
     {
         List<DeclinedWord> declined = words.Where(word => word.Forms is not null).ToList();
         if (declined.Count == 0)
@@ -72,17 +72,17 @@ public static class WordInfoWriter
 
         var groups = declined.GroupBy(word => word.Entry.DefType).ToList();
 
-        AppendBlocks(Path.Combine(wordInfoPath, CaseFileName), groups, _ => true, FormatCaseLine);
+        AppendBlocks(Path.Combine(wordInfoPath, CaseFileName), groups, _ => true, FormatCaseLine, validateFile);
 
         AppendBlocks(Path.Combine(wordInfoPath, PluralFileName), groups,
             word => !string.IsNullOrEmpty(word.Forms!.Plural?.Nominative),
-            word => word.Entry.Word + Separator + word.Forms!.Plural!.Nominative);
+            word => word.Entry.Word + Separator + word.Forms!.Plural!.Nominative, validateFile);
 
         foreach (Gender gender in Enum.GetValues<Gender>())
         {
             AppendBlocks(Path.Combine(wordInfoPath, GenderFolderName, gender + ".txt"), groups,
                 word => word.Gender == gender,
-                word => word.Entry.Word);
+                word => word.Entry.Word, validateFile);
         }
 
         return declined.Count;
@@ -92,7 +92,8 @@ public static class WordInfoWriter
         string filePath,
         IEnumerable<IGrouping<string, DeclinedWord>> groups,
         Func<DeclinedWord, bool> include,
-        Func<DeclinedWord, string> format)
+        Func<DeclinedWord, string> format,
+        Action<string>? validateFile)
     {
         var text = new StringBuilder();
 
@@ -111,7 +112,9 @@ public static class WordInfoWriter
         if (text.Length == 0)
             return;
 
+        validateFile?.Invoke(filePath);
         Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        validateFile?.Invoke(filePath);
 
         // Если файл кончается не переводом строки, новый блок начнётся с новой строки.
         if (File.Exists(filePath) && new FileInfo(filePath).Length > 0 && !EndsWithNewLine(filePath))

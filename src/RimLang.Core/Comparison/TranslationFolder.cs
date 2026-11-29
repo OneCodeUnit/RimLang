@@ -8,14 +8,22 @@ namespace RimLang.Core.Comparison;
 /// </summary>
 public static class TranslationFolder
 {
-    public static IReadOnlyList<TranslationFileInfo> Scan(string folderPath, string language)
+    public static IReadOnlyList<TranslationFileInfo> Scan(string folderPath, string language, bool skipLinks = false)
     {
-        IReadOnlyList<TranslationFileInfo> modFiles = ModFolderScanner.Scan(folderPath, language);
+        IReadOnlyList<TranslationFileInfo> modFiles = ModFolderScanner.Scan(folderPath, language, skipLinks);
         if (modFiles.Count > 0 || !Directory.Exists(folderPath))
             return modFiles;
 
-        return Directory
-            .GetFiles(folderPath, "*.xml", SearchOption.AllDirectories)
+        IEnumerable<string> files = skipLinks
+            ? Directory.EnumerateFiles(folderPath, "*.xml", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                IgnoreInaccessible = false,
+                MatchType = MatchType.Win32
+            })
+            : Directory.GetFiles(folderPath, "*.xml", SearchOption.AllDirectories);
+        return files
             .Order(StringComparer.OrdinalIgnoreCase)
             .Select(file => ModFolderScanner.Describe(file, folderPath, module: null))
             .ToList();

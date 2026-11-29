@@ -57,26 +57,27 @@ public static class CommentChangeFinder
     /// </summary>
     public static CommentComparison CompareFolders(
         IReadOnlyList<TranslationFileInfo> currentFiles,
-        IReadOnlyList<TranslationFileInfo> newFiles)
+        IReadOnlyList<TranslationFileInfo> newFiles, Action<string>? validateFile = null)
     {
         var brokenFiles = new List<(string, string)>();
-        List<FileEntries> current = ReadAll(currentFiles, brokenFiles);
-        List<FileEntries> updated = ReadAll(newFiles, brokenFiles);
+        List<FileEntries> current = ReadAll(currentFiles, brokenFiles, validateFile);
+        List<FileEntries> updated = ReadAll(newFiles, brokenFiles, validateFile);
 
-        var currentByScope = current.ToLookup(file => Scope(file.File), StringComparer.OrdinalIgnoreCase);
-        var newByScope = updated.ToLookup(file => Scope(file.File), StringComparer.OrdinalIgnoreCase);
+        var currentByScope = KeysByScope(current);
+        var newByScope = KeysByScope(updated);
+        var noKeys = new Dictionary<string, LanguageObject>(StringComparer.Ordinal);
 
         var result = new List<FileCommentChanges>();
 
         foreach (FileEntries file in current)
         {
-            Dictionary<string, LanguageObject> newKeys = KeyIndex(newByScope[Scope(file.File)]);
+            Dictionary<string, LanguageObject> newKeys = newByScope.GetValueOrDefault(Scope(file.File), noKeys);
             AddIfAny(result, file.File, FindChangedAndRemoved(file.Entries, newKeys));
         }
 
         foreach (FileEntries file in updated)
         {
-            Dictionary<string, LanguageObject> currentKeys = KeyIndex(currentByScope[Scope(file.File)]);
+            Dictionary<string, LanguageObject> currentKeys = currentByScope.GetValueOrDefault(Scope(file.File), noKeys);
             List<CommentChange> added = file.Entries
                 .Where(entry => !currentKeys.ContainsKey(entry.Key))
                 .Select(entry => new CommentChange(entry.Key, null, entry.Comment, CommentChangeKind.Added))
@@ -152,6 +153,10 @@ public static class CommentChangeFinder
 
     private static string Scope(TranslationFileInfo file) => (file.Module ?? string.Empty) + "|" + file.KeyScope;
 
+    private static Dictionary<string, Dictionary<string, LanguageObject>> KeysByScope(IEnumerable<FileEntries> files) =>
+        files.GroupBy(file => Scope(file.File), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => KeyIndex(group), StringComparer.OrdinalIgnoreCase);
+
     private static Dictionary<string, LanguageObject> KeyIndex(IEnumerable<FileEntries> files) =>
         KeyIndex(files.SelectMany(file => file.Entries));
 
@@ -164,7 +169,8 @@ public static class CommentChangeFinder
         return index;
     }
 
-    private static List<FileEntries> ReadAll(IEnumerable<TranslationFileInfo> files, List<(string, string)> brokenFiles)
+    private static List<FileEntries> ReadAll(IEnumerable<TranslationFileInfo> files, List<(string, string)> brokenFiles,
+        Action<string>? validateFile)
     {
         var result = new List<FileEntries>();
 
@@ -172,9 +178,10 @@ public static class CommentChangeFinder
         {
             try
             {
+                validateFile?.Invoke(file.FullPath);
                 result.Add(new FileEntries(file, TranslationFileReader.Read(file.FullPath).Entries));
             }
-            catch (Exception exception) when (exception is XmlException or InvalidDataException or IOException)
+            catch (Exception exception) when (exception is XmlException or InvalidDataException or IOException or UnauthorizedAccessException)
             {
                 brokenFiles.Add((file.FullPath, exception.Message));
             }

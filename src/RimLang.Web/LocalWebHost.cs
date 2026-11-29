@@ -60,7 +60,10 @@ public sealed class LocalWebHost : IAsyncDisposable
 
         builder.Services.AddSingleton(_ => new ApplicationComposition());
         builder.Services.AddSingleton(services =>
-            new EncodingWorkspace(services.GetRequiredService<ApplicationComposition>().ModKitSettingsPath));
+        {
+            var composition = services.GetRequiredService<ApplicationComposition>();
+            return new ModKitWorkspace(composition.ModKitSettingsPath, morpher: composition.Morpher);
+        });
         builder.Services.AddSingleton<LocalApplicationExit>();
         builder.Services.AddHostedService(services => services.GetRequiredService<LocalApplicationExit>());
         // Limit the network drain. LocalApplicationExit still joins the file worker before disposal.

@@ -16,11 +16,14 @@ namespace RimLang.Core.Processors;
 /// </summary>
 public partial class CommentInserter : IFileProcessor
 {
-    public FileResult Process(string filePath)
+    public FileResult Process(string filePath) => Process(filePath, validateFile: null);
+
+    public FileResult Process(string filePath, Action<string>? validateFile)
     {
         XDocument document;
         try
         {
+            validateFile?.Invoke(filePath);
             document = XDocument.Load(filePath, LoadOptions.PreserveWhitespace);
         }
         catch (Exception exception) when (exception is XmlException or IOException or UnauthorizedAccessException)
@@ -60,7 +63,7 @@ public partial class CommentInserter : IFileProcessor
 
         try
         {
-            TranslationFileWriter.Save(document, filePath);
+            TranslationFileWriter.Save(document, filePath, validateFile);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

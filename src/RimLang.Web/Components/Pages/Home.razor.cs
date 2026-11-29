@@ -7,25 +7,33 @@ namespace RimLang.Web.Components.Pages;
 
 public partial class Home : IAsyncDisposable
 {
-    [Inject] private EncodingWorkspace Workspace { get; set; } = null!;
+    [Inject] private ModKitWorkspace Workspace { get; set; } = null!;
     [Inject] private IDialogService Dialogs { get; set; } = null!;
     [Inject] private LocalApplicationExit ApplicationExit { get; set; } = null!;
 
     private static readonly MudTheme Theme = new()
     {
-        PaletteLight = new PaletteLight { Primary = "#21594f", TextPrimary = "#182b2a" }
+        PaletteLight = new PaletteLight { Primary = "#21594f", TextPrimary = "#182b2a" },
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#8ed9c6", TextPrimary = "#e2efeb", TextSecondary = "#b0c9c2",
+            Surface = "#223431", Background = "#162522", DrawerBackground = "#223431"
+        }
     };
 
     private readonly CancellationTokenSource _refreshCancellation = new();
-    private EncodingWorkspaceSnapshot _snapshot = null!;
+    private ModKitSnapshot _snapshot = null!;
     private string? _message;
     private bool _dialogOpen;
     private Task? _refreshTask;
 
     private bool CanSelect => RendererInfo.IsInteractive && !_snapshot.IsRunning && !_snapshot.IsExiting;
     private bool CanStart => CanSelect && _snapshot.Language.Length > 0 && !_dialogOpen;
+    private bool CanSave => CanSelect && !_dialogOpen;
 
-    protected override void OnInitialized() => _snapshot = Workspace.Snapshot;
+    protected override void OnInitialized() => RefreshSnapshot();
+
+    private void RefreshSnapshot() => _snapshot = Workspace.Snapshot;
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -80,6 +88,24 @@ public partial class Home : IAsyncDisposable
         _snapshot = Workspace.Snapshot;
     }
 
+    private void ChooseTool(string toolId)
+    {
+        _message = Workspace.SelectTool(toolId, _snapshot.Version) ? null : "Рабочая область изменилась.";
+        _snapshot = Workspace.Snapshot;
+    }
+
+    private void ToggleTheme()
+    {
+        Workspace.ToggleTheme();
+        _snapshot = Workspace.Snapshot;
+    }
+
+    private void SetDeclaration(ChangeEventArgs args)
+    {
+        Workspace.SetCheckDeclaration(_snapshot.Version, args.Value is true);
+        _snapshot = Workspace.Snapshot;
+    }
+
     private void Stop()
     {
         Workspace.Stop(_snapshot.Version);
@@ -90,12 +116,30 @@ public partial class Home : IAsyncDisposable
     {
         long version = _snapshot.Version;
         string directory = _snapshot.ReportFolder.Length > 0 ? _snapshot.ReportFolder : _snapshot.ModFolder;
+        string title = ToolCatalog.FindOrDefault(_snapshot.ToolId).Title;
         var selection = await PickPathAsync("Сохранить отчёт", PathPickerMode.SaveFile, directory,
-            $"Исправление кодировки {DateTime.Now:yyyy-MM-dd HH-mm-ss}.txt");
+            $"{title} {DateTime.Now:yyyy-MM-dd HH-mm-ss}.txt");
         if (selection is not null)
         {
             _message = Workspace.SaveReport(selection.FullPath, selection.Replace, version)
                 ?? $"Отчёт сохранён в «{selection.FullPath}».";
+            _snapshot = Workspace.Snapshot;
+        }
+    }
+
+    private async Task SelectComparisonPathAsync(bool current)
+    {
+        ModKitSnapshot state = Workspace.Snapshot;
+        string path = current ? state.Comments.CurrentPath : state.Comments.NewPath;
+        PathPickerMode mode = state.Comments.CompareFiles ? PathPickerMode.OpenFile : PathPickerMode.Directory;
+        string directory = Directory.Exists(path) ? path : Path.GetDirectoryName(path) ?? state.ModFolder;
+        var selection = await PickPathAsync(current ? "Текущий перевод" : "Новая версия", mode, directory);
+        if (selection is not null)
+        {
+            bool changed = Workspace.EditCommentComparison(state.Version, input => current
+                ? input with { CurrentPath = selection.FullPath, Result = null }
+                : input with { NewPath = selection.FullPath, Result = null });
+            _message = changed ? null : "Рабочая область изменилась. Повторите выбор.";
             _snapshot = Workspace.Snapshot;
         }
     }

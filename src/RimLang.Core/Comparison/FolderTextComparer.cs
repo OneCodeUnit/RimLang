@@ -58,7 +58,7 @@ public static class FolderTextComparer
     /// </summary>
     public static IReadOnlyList<FilePairComparison> Compare(
         IReadOnlyList<TranslationFileInfo> oldFiles,
-        IReadOnlyList<TranslationFileInfo> newFiles)
+        IReadOnlyList<TranslationFileInfo> newFiles, Action<string>? validateFile = null)
     {
         Dictionary<string, TranslationFileInfo> oldByPath = ByPath(oldFiles);
         Dictionary<string, TranslationFileInfo> newByPath = ByPath(newFiles);
@@ -67,14 +67,15 @@ public static class FolderTextComparer
             .Union(newByPath.Keys, StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase)
             .Select(path => ComparePair(
-                path, oldByPath.GetValueOrDefault(path)?.FullPath, newByPath.GetValueOrDefault(path)?.FullPath))
+                path, oldByPath.GetValueOrDefault(path)?.FullPath, newByPath.GetValueOrDefault(path)?.FullPath, validateFile))
             .ToList();
     }
 
     /// <summary>
     /// Сравнивает два файла. Если одного нет (<c>null</c>), файл помечается как есть только в одной папке.
     /// </summary>
-    public static FilePairComparison ComparePair(string relativePath, string? oldFile, string? newFile)
+    public static FilePairComparison ComparePair(string relativePath, string? oldFile, string? newFile,
+        Action<string>? validateFile = null)
     {
         if (oldFile is null)
             return new FilePairComparison(relativePath, FilePairState.OnlyNew, 0, [], []);
@@ -85,10 +86,12 @@ public static class FolderTextComparer
         List<TextEntry> newEntries;
         try
         {
+            validateFile?.Invoke(oldFile);
             oldEntries = ReadEntries(oldFile);
+            validateFile?.Invoke(newFile);
             newEntries = ReadEntries(newFile);
         }
-        catch (Exception exception) when (exception is XmlException or InvalidDataException or IOException)
+        catch (Exception exception) when (exception is XmlException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
             return new FilePairComparison(relativePath, FilePairState.Failed, 0, [], [], exception.Message);
         }

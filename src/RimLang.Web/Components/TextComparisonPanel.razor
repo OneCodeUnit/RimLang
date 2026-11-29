@@ -1,0 +1,138 @@
+@inject ModKitWorkspace Workspace
+
+<MudPaper Class="result-panel" Outlined="true" Elevation="0">
+    @if (Input.Modules.Count < 2)
+    {
+        <p class="field-note">Для сравнения нужны два модуля с XML-файлами выбранного языка.</p>
+    }
+    else
+    {
+        <div class="folder-fields">
+            <div>
+                <label for="old-module" class="field-label">Старая папка</label>
+                <select id="old-module" class="input" value="@Input.OldModule" disabled="@(!Enabled)"
+                        @onchange="args => SelectModule(args, old: true)">
+                    @foreach (string module in Input.Modules)
+                    {
+                        <option value="@module">@module</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label for="new-module" class="field-label">Новая папка</label>
+                <select id="new-module" class="input" value="@Input.NewModule" disabled="@(!Enabled)"
+                        @onchange="args => SelectModule(args, old: false)">
+                    @foreach (string module in Input.Modules)
+                    {
+                        <option value="@module">@module</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <div class="tool-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       Disabled="@(!Enabled || Input.OldModule == Input.NewModule)" OnClick="Compare">Сравнить</MudButton>
+            @if (Input.Result is { Count: > 0 })
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!Enabled)"
+                           OnClick="OnSave">Сохранить отчёт</MudButton>
+            }
+        </div>
+    }
+</MudPaper>
+
+@if (Input.Result is { } pairs)
+{
+    <MudPaper Class="result-panel" Outlined="true" Elevation="0">
+        <p role="status">@ComparisonText.Summarize(pairs, Input.OldModule, Input.NewModule)</p>
+        <div class="result-tools">
+            <label for="pair-filter">Группа</label>
+            <select id="pair-filter" class="input" @bind="_filter" @bind:after="FilterPairs">
+                <option value="">Все группы</option>
+                @foreach (FilePairState state in Enum.GetValues<FilePairState>())
+                {
+                    <option value="@state">@Group(state)</option>
+                }
+            </select>
+        </div>
+        <PagedTable @key="_shown" Name="Сравнение текста файлов" Items="_shown">
+            <Header><th>Файл</th><th>Группа</th><th>Подробности</th></Header>
+            <Row Context="pair">
+                <td><button type="button" class="text-link" @onclick="() => SelectPair(pair)">@pair.RelativePath</button></td>
+                <td>@Group(pair.State)</td>
+                <td>@ComparisonText.Describe(pair, Input.OldModule, Input.NewModule)</td>
+            </Row>
+        </PagedTable>
+        @if (_selected is { State: FilePairState.Different } selected)
+        {
+            <h2 class="feedback">@selected.RelativePath</h2>
+            <PagedTable @key="selected" Name="Записи только в одной версии" Items="_entries">
+                <Header><th>Папка</th><th>Ключ</th><th>Перевод</th><th>Комментарий EN</th></Header>
+                <Row Context="entry">
+                    <td>@entry.Module</td><td>@entry.Text.Key</td>
+                    <td>@ComparisonText.OneLine(entry.Text.Value)</td><td>@entry.Text.Comment</td>
+                </Row>
+            </PagedTable>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter, EditorRequired] public ModKitSnapshot State { get; set; } = null!;
+    [Parameter] public bool Enabled { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private TextComparisonInput Input => State.SameText;
+    private IReadOnlyList<FilePairComparison>? _rendered;
+    private IReadOnlyList<FilePairComparison> _shown = [];
+    private IReadOnlyList<ComparisonEntry> _entries = [];
+    private FilePairComparison? _selected;
+    private string _filter = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_rendered, Input.Result))
+            return;
+        _rendered = Input.Result;
+        FilterPairs();
+    }
+
+    private void FilterPairs()
+    {
+        var pairs = Input.Result ?? [];
+        _shown = pairs.Where(pair => _filter.Length == 0 || _filter == pair.State.ToString())
+            .OrderBy(pair => pair.State).ToArray();
+        SelectPair(_shown.FirstOrDefault());
+    }
+
+    private void SelectPair(FilePairComparison? pair)
+    {
+        _selected = pair;
+        _entries = pair is null ? [] : pair.OnlyOld.Select(entry => new ComparisonEntry(Input.OldModule, entry))
+            .Concat(pair.OnlyNew.Select(entry => new ComparisonEntry(Input.NewModule, entry))).ToArray();
+    }
+
+    private static string Group(FilePairState state) => state switch
+    {
+        FilePairState.Different => "Есть различия",
+        FilePairState.Same => "Совпадают полностью",
+        FilePairState.OnlyOld => "Только в старой",
+        FilePairState.OnlyNew => "Только в новой",
+        _ => "Не прочитаны"
+    };
+
+    private Task SelectModule(ChangeEventArgs args, bool old)
+    {
+        if (args.Value is string module)
+            Workspace.EditComparedModule(State.Version, module, old);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task Compare()
+    {
+        Workspace.TryCompareText(State.Version);
+        return OnChanged.InvokeAsync();
+    }
+    private sealed record ComparisonEntry(string Module, TextEntry Text);
+}

@@ -32,7 +32,7 @@ public class EncodingBrowserTests
         using var release = new ManualResetEventSlim();
         int applyCalls = 0;
         string settings = Path.Combine(root, "settings", "modkit.json");
-        var workspace = new EncodingWorkspace(settings, (fixer, path, validate) =>
+        var workspace = new ModKitWorkspace(settings, (fixer, path, validate) =>
         {
             if (!fixer.PreviewOnly && Interlocked.Increment(ref applyCalls) == 1)
             {
@@ -75,6 +75,7 @@ public class EncodingBrowserTests
 
                 IPage page = await context.NewPageAsync();
                 await OpenLaunchAsync(page, host);
+                await Button(page, "Исправление кодировки").ClickAsync();
                 await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Исправление кодировки" })).ToBeVisibleAsync();
                 await Button(page, "Выбрать папку").ClickAsync();
                 ILocator dialog = page.GetByRole(AriaRole.Dialog);
@@ -143,7 +144,7 @@ public class EncodingBrowserTests
                 Assert.Contains("utf-16le.xml", await File.ReadAllTextAsync(reportPath));
                 Assert.Empty(nonLocal);
 
-                var restored = new EncodingWorkspace(settings);
+                var restored = new ModKitWorkspace(settings);
                 Assert.Equal(mod, restored.Snapshot.ModFolder);
                 Assert.Equal("Russian", restored.Snapshot.Language);
                 Assert.Equal(root, restored.Snapshot.ReportFolder);

@@ -71,14 +71,15 @@ public static class LocalPathPicker
         return file;
     }
 
-    public static void RequireFileWithin(string root, string path, bool allowMissing = false)
+    public static void RequireFileWithin(string root, string path, bool allowMissing = false, bool allowMissingDirectories = false)
     {
         string fullPath = GetAbsoluteLocalPath(path);
         string rootPrefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
         if (!fullPath.StartsWith(rootPrefix, StringComparison.Ordinal))
             throw new IOException("Файл находится за пределами выбранной папки.");
 
-        RequireDirectoryWithoutLinks(Path.GetDirectoryName(fullPath)!);
+        if (!CheckDirectories(Path.GetDirectoryName(fullPath)!, allowMissingDirectories))
+            return;
         FileAttributes attributes;
         try
         {
@@ -93,7 +94,9 @@ public static class LocalPathPicker
             throw new IOException("Выбранный путь должен вести к обычному файлу без ссылок.");
     }
 
-    public static void RequireDirectoryWithoutLinks(string path)
+    public static void RequireDirectoryWithoutLinks(string path) => CheckDirectories(path, allowMissing: false);
+
+    private static bool CheckDirectories(string path, bool allowMissing)
     {
         (string root, string[] parts) = SplitPath(GetAbsoluteLocalPath(path));
         RequirePhysicalDirectory(root);
@@ -101,8 +104,16 @@ public static class LocalPathPicker
         foreach (string part in parts)
         {
             current = Path.Combine(current, part);
-            RequirePhysicalDirectory(current);
+            try
+            {
+                RequirePhysicalDirectory(current);
+            }
+            catch (Exception exception) when (allowMissing && exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return false;
+            }
         }
+        return true;
     }
 
     private static void RequirePhysicalDirectory(string path)

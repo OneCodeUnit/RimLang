@@ -282,3 +282,111 @@ body {
     max-width: 33rem;
     margin: min(10vh, 5rem) auto;
 }
+
+.rimlang-app {
+    min-height: 100vh;
+    --workspace: #eef4f2;
+    --rail: #e5efea;
+    --rail-active: #cfe4da;
+    --muted-text: #425a56;
+    --field: #fff;
+    --field-readonly: #f4f8f6;
+    --field-disabled: #edf2ef;
+    --border: #95aaa4;
+    --line: #dfe8e4;
+    --focus: #398a75;
+    --link: #21594f;
+    --error: #872a2a;
+    background: var(--workspace);
+    color: #182b2a;
+}
+
+.rimlang-app[data-theme="dark"] {
+    color-scheme: dark;
+    --workspace: #162522;
+    --rail: #1c2f2b;
+    --rail-active: #314d46;
+    --muted-text: #b0c9c2;
+    --field: #203832;
+    --field-readonly: #263e38;
+    --field-disabled: #263632;
+    --border: #668b80;
+    --line: #425b53;
+    --focus: #91d9c6;
+    --link: #a3e5d3;
+    --error: #ffc0ba;
+    color: #e2efeb;
+}
+
+.modkit-layout {
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    min-height: calc(100vh - 4rem);
+}
+
+.tool-navigation {
+    background: var(--rail);
+    border-right: 1px solid var(--line);
+    padding: 1.25rem .85rem;
+}
+
+.tool-navigation p {
+    margin: .85rem .65rem .3rem;
+    color: var(--muted-text);
+    font-size: .88rem;
+    font-weight: 650;
+}
+
+.tool-navigation ul { list-style: none; margin: 0 0 1rem; padding: 0; }
+.tool-navigation button {
+    display: block;
+    width: 100%;
+    padding: .55rem .65rem;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+    border-radius: .35rem;
+}
+.tool-navigation button[aria-current="page"] { background: var(--rail-active); font-weight: 650; }
+.tool-navigation button:hover:not(:disabled), .tool-navigation button:focus-visible { background: var(--rail-active); }
+.tool-navigation button:disabled:not([aria-current]) { color: var(--muted-text); }
+.app-header .exit-button { margin-left: 0; }
+.app-header .theme-button { margin-left: auto; }
+
+.rimlang-app .input { background-color: var(--field); border-color: var(--border); }
+.rimlang-app .input:read-only { background-color: var(--field-readonly); }
+.rimlang-app .input:disabled { background: var(--field-disabled); color: var(--muted-text); }
+.rimlang-app .input:focus-visible, .rimlang-app .picker-entry:focus-visible { outline-color: var(--focus); }
+.rimlang-app .tool-heading p, .rimlang-app .result-heading p, .rimlang-app .field-note,
+.rimlang-app .picker-current, .rimlang-app .entry-kind { color: var(--muted-text); }
+.rimlang-app .feedback.error { color: var(--error); }
+.rimlang-app .picker-list, .rimlang-app .picker-entry, .rimlang-app .result-table th, .rimlang-app .result-table td {
+    border-color: var(--line);
+}
+.rimlang-app .picker-entry:hover, .rimlang-app .picker-entry:focus-visible,
+.rimlang-app .result-table th { background: var(--rail); }
+.rimlang-app .feedback li { overflow-wrap: anywhere; margin-block: .3rem; }
+
+.tool-option { display: block; margin-top: 1rem; }
+.def-types, .quota-confirmation {
+    margin-top: 1rem;
+    padding: .85rem;
+    border: 1px solid var(--line);
+    border-radius: .35rem;
+}
+.def-types label { display: inline-block; margin: .25rem .6rem .25rem 0; }
+.text-link {
+    color: var(--link);
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+    overflow-wrap: anywhere;
+    font: inherit;
+}
+
+@media (max-width: 55rem) {
+    .modkit-layout { grid-template-columns: minmax(0, 1fr); }
+    .tool-navigation { border-right: 0; border-bottom: 1px solid var(--line); }
+    .tool-navigation ul { display: flex; flex-wrap: wrap; margin-bottom: .35rem; }
+    .tool-navigation button { padding: .35rem .65rem; }
+}

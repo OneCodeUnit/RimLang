@@ -2,7 +2,7 @@ using RimLang.ModKit.Logic;
 
 namespace RimLang.Web;
 
-public sealed class LocalApplicationExit(EncodingWorkspace workspace, IHostApplicationLifetime lifetime)
+public sealed class LocalApplicationExit(ModKitWorkspace workspace, IHostApplicationLifetime lifetime)
     : IHostedService, IDisposable
 {
     private CancellationTokenRegistration _stopRegistration;

@@ -1,0 +1,64 @@
+<MudPaper Class="result-panel" Outlined="true" Elevation="0">
+    <div class="result-heading">
+        <div>
+            <h2>@(Run.PreviewOnly ? "Предпросмотр" : "Результат применения")</h2>
+            <p role="status">@Summary</p>
+        </div>
+        @if (Run.Rows.Count > 0)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!CanSave)"
+                       OnClick="OnSave">Сохранить отчёт</MudButton>
+        }
+    </div>
+
+    @if (Run.Rows.Count > 0)
+    {
+        <div class="result-tools">
+            <label for="result-filter">Фильтр</label>
+            <select class="input" id="result-filter" @bind="_filter" @bind:after="ApplyFilter">
+                <option value="@ResultFilter.All">Все результаты</option>
+                <option value="@ResultFilter.Failed">Только ошибки</option>
+                <option value="@ResultFilter.Changed">Только изменённые</option>
+            </select>
+        </div>
+        @if (_rows.Count > 0)
+        {
+            <PagedTable @key="_rows" Name="Результаты по файлам" Items="_rows">
+                <Header><th>Модуль</th><th>Файл</th><th>Статус</th><th>Подробности</th></Header>
+                <Row Context="row">
+                    <td>@row.Module</td>
+                    <td title="@row.FullPath">@row.RelativePath</td>
+                    <td><span class="file-status @row.Status.ToString().ToLowerInvariant()">@row.StatusText</span></td>
+                    <td>@row.Message</td>
+                </Row>
+            </PagedTable>
+        }
+        else
+        {
+            <p class="field-note">По выбранному фильтру результатов нет.</p>
+        }
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public FileToolRun Run { get; set; } = null!;
+    [Parameter] public bool CanSave { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+
+    private ResultFilter _filter;
+    private FileToolRun? _rendered;
+    private IReadOnlyList<ResultRow> _rows = [];
+
+    private string Summary => Run.Cancelled ? $"Остановлено. {ResultRows.Summarize(Run.Rows)}."
+        : Run.Rows.Count == 0 ? "XML-файлы не найдены." : ResultRows.Summarize(Run.Rows);
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_rendered, Run))
+            return;
+        _rendered = Run;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter() => _rows = ResultRows.Filter(Run.Rows, _filter).ToArray();
+}

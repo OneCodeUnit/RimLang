@@ -24,7 +24,8 @@ public sealed class DeclensionCreator(IMorpherService morpherService)
     public async Task<IReadOnlyList<DeclinedWord>> DeclineAsync(
         IReadOnlyList<WordEntry> words,
         IProgress<BatchProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<DeclinedWord>? received = null)
     {
         var declined = new List<DeclinedWord>(words.Count);
 
@@ -43,7 +44,9 @@ public sealed class DeclensionCreator(IMorpherService morpherService)
                 break;
             }
 
-            declined.Add(new DeclinedWord(entry, GenderGuesser.Guess(entry.Word), forms));
+            var word = new DeclinedWord(entry, GenderGuesser.Guess(entry.Word), forms);
+            declined.Add(word);
+            received?.Invoke(word);
             progress?.Report(new BatchProgress(declined.Count, words.Count));
         }
 

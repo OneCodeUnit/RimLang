@@ -39,7 +39,9 @@ public static partial class WordCollector
     public static WordCollection Collect(
         IEnumerable<TranslationFileInfo> files,
         IReadOnlyList<string> defTypes,
-        IReadOnlySet<string> existingWords)
+        IReadOnlySet<string> existingWords,
+        Action<string>? validateFile = null,
+        CancellationToken cancellationToken = default)
     {
         var filesByDefType = files
             .Where(file => file.DefType is not null
@@ -56,12 +58,14 @@ public static partial class WordCollector
         {
             foreach (TranslationFileInfo file in filesByDefType[defType])
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 LanguageFile languageFile;
                 try
                 {
+                    validateFile?.Invoke(file.FullPath);
                     languageFile = TranslationFileReader.Read(file.FullPath);
                 }
-                catch (Exception exception) when (exception is XmlException or InvalidDataException or IOException)
+                catch (Exception exception) when (exception is XmlException or InvalidDataException or IOException or UnauthorizedAccessException)
                 {
                     brokenFiles.Add((file.FullPath, exception.Message));
                     continue;

@@ -1,0 +1,98 @@
+@inject ModKitWorkspace Workspace
+
+<MudPaper Class="result-panel" Outlined="true" Elevation="0">
+    <div class="tool-actions">
+        <label><input type="radio" name="comment-mode" checked="@(!Input.CompareFiles)" disabled="@(!Enabled)"
+                      @onchange="() => SetMode(false)" /> Две папки</label>
+        <label><input type="radio" name="comment-mode" checked="@Input.CompareFiles" disabled="@(!Enabled)"
+                      @onchange="() => SetMode(true)" /> Два файла</label>
+    </div>
+    <label for="comment-current" class="field-label file-label">Текущий перевод</label>
+    <div class="path-controls">
+        <input id="comment-current" class="input" value="@Input.CurrentPath" readonly />
+        <MudButton Variant="Variant.Outlined" Disabled="@(!Enabled)" OnClick="() => OnPick.InvokeAsync(true)">Обзор текущего</MudButton>
+    </div>
+    <label for="comment-new" class="field-label file-label">Новая версия</label>
+    <div class="path-controls">
+        <input id="comment-new" class="input" value="@Input.NewPath" readonly />
+        <MudButton Variant="Variant.Outlined" Disabled="@(!Enabled)" OnClick="() => OnPick.InvokeAsync(false)">Обзор новой</MudButton>
+    </div>
+    <div class="tool-actions">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanCompare)" OnClick="Compare">Сравнить</MudButton>
+        <label><input type="checkbox" checked="@Input.ShowAdded" disabled="@(!Enabled)" @onchange="ChangeAdded" /> Новые ключи</label>
+        <label><input type="checkbox" checked="@Input.ShowRemoved" disabled="@(!Enabled)" @onchange="ChangeRemoved" /> Удалённые ключи</label>
+        @if (_visible.Count > 0)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!Enabled)" OnClick="OnSave">Сохранить отчёт</MudButton>
+        }
+    </div>
+</MudPaper>
+
+@if (Input.Result is { } result)
+{
+    <MudPaper Class="result-panel" Outlined="true" Elevation="0">
+        <p role="status">@ComparisonText.Summarize(_visible)</p>
+        @if (_rows.Count > 0)
+        {
+            <PagedTable @key="Input" Name="Изменения комментариев EN" Items="_rows">
+                <Header><th>Файл</th><th>Ключ</th><th>Тип</th><th>Было</th><th>Стало</th></Header>
+                <Row Context="item">
+                    <td>@item.Path</td><td>@item.Row.Key</td><td>@item.Row.KindText</td>
+                    <td>@item.Row.OldText</td><td>@item.Row.NewText</td>
+                </Row>
+            </PagedTable>
+        }
+        @if (result.BrokenFiles.Count > 0)
+        {
+            <details class="feedback">
+                <summary>Ошибки чтения (@result.BrokenFiles.Count)</summary>
+                <ul>@foreach (var entry in result.BrokenFiles) { <li>@entry.FilePath · @entry.Error</li> }</ul>
+            </details>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter, EditorRequired] public ModKitSnapshot State { get; set; } = null!;
+    [Parameter] public bool Enabled { get; set; }
+    [Parameter] public EventCallback<bool> OnPick { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private CommentComparisonInput Input => State.Comments;
+    private CommentComparisonInput? _rendered;
+    private IReadOnlyList<FileCommentChanges> _visible = [];
+    private IReadOnlyList<CommentRow> _rows = [];
+    private bool CanCompare => Enabled && Input.CurrentPath.Length > 0 && Input.NewPath.Length > 0;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_rendered, Input))
+            return;
+        _rendered = Input;
+        _visible = ModKitWorkspace.VisibleCommentChanges(Input);
+        _rows = _visible.SelectMany(file => ComparisonText.Rows(file)
+            .Select(row => new CommentRow(file.DisplayPath, row))).ToArray();
+    }
+
+    private Task SetMode(bool files) =>
+        Edit(input => input with { CompareFiles = files, Result = null });
+    private Task ChangeAdded(ChangeEventArgs args) =>
+        Edit(input => input with { ShowAdded = args.Value is true });
+    private Task ChangeRemoved(ChangeEventArgs args) =>
+        Edit(input => input with { ShowRemoved = args.Value is true });
+
+    private Task Edit(Func<CommentComparisonInput, CommentComparisonInput> edit)
+    {
+        Workspace.EditCommentComparison(State.Version, edit);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task Compare()
+    {
+        Workspace.TryCompareComments(State.Version);
+        return OnChanged.InvokeAsync();
+    }
+
+    private sealed record CommentRow(string Path, CommentChangeRow Row);
+}

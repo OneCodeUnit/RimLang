@@ -66,6 +66,12 @@ public static class ComparisonText
     /// <summary>Отчёт: по каждому файлу заголовок и строки «ключ, было, стало, тип» через табуляцию.</summary>
     public static void WriteCommentReport(string reportPath, string title, IEnumerable<FileCommentChanges> files)
     {
+        using var writer = new StreamWriter(reportPath, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        WriteCommentReport(writer, title, files);
+    }
+
+    public static void WriteCommentReport(TextWriter writer, string title, IEnumerable<FileCommentChanges> files)
+    {
         var builder = new StringBuilder();
         builder.AppendLine(title);
 
@@ -78,7 +84,7 @@ public static class ComparisonText
                 builder.AppendLine($"{row.Key}\t{row.OldText}\t{row.NewText}\t{row.KindText}");
         }
 
-        WriteReport(reportPath, builder);
+        writer.Write(builder.ToString());
     }
 
     #endregion
@@ -111,6 +117,13 @@ public static class ComparisonText
     public static void WriteTextReport(
         string reportPath, string title, IReadOnlyList<FilePairComparison> pairs, string oldName, string newName)
     {
+        using var writer = new StreamWriter(reportPath, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        WriteTextReport(writer, title, pairs, oldName, newName);
+    }
+
+    public static void WriteTextReport(
+        TextWriter writer, string title, IReadOnlyList<FilePairComparison> pairs, string oldName, string newName)
+    {
         var builder = new StringBuilder();
         builder.AppendLine(title);
 
@@ -142,7 +155,7 @@ public static class ComparisonText
                 builder.AppendLine($"{newName}\t{entry.Key}\t{OneLine(entry.Value)}\t{entry.Comment}");
         }
 
-        WriteReport(reportPath, builder);
+        writer.Write(builder.ToString());
     }
 
     #endregion
@@ -151,6 +164,4 @@ public static class ComparisonText
     public static string OneLine(string? text) =>
         text is null ? string.Empty : text.Replace("\r\n", " | ").Replace("\n", " | ");
 
-    private static void WriteReport(string reportPath, StringBuilder builder) =>
-        File.WriteAllText(reportPath, builder.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 }

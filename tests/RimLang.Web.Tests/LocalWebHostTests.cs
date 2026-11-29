@@ -81,7 +81,7 @@ public class LocalWebHostTests
     private static Task<LocalWebHost> StartHostAsync()
     {
         string settings = Path.Combine(Path.GetTempPath(), $"RimLang-auth-{Guid.NewGuid():N}", "modkit.json");
-        return LocalWebHost.StartAsync(configureServices: services => services.AddSingleton(new EncodingWorkspace(settings)));
+        return LocalWebHost.StartAsync(configureServices: services => services.AddSingleton(new ModKitWorkspace(settings)));
     }
 
     private static HttpClient CreateClient(Uri address) => new(new SocketsHttpHandler

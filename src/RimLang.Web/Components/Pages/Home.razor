@@ -1,82 +1,161 @@
 @page "/"
 @rendermode InteractiveServer
 
-<PageTitle>Исправление кодировки · RimLang</PageTitle>
+<PageTitle>@ToolCatalog.FindOrDefault(_snapshot.ToolId).Title · RimLang</PageTitle>
 
-<MudThemeProvider Theme="Theme" />
-<MudDialogProvider />
+<div class="rimlang-app" data-theme="@(_snapshot.DarkTheme ? "dark" : "light")">
+    <MudThemeProvider Theme="Theme" IsDarkMode="_snapshot.DarkTheme" />
+    <MudDialogProvider />
 
-<header class="app-header">
-    <span class="app-mark" aria-hidden="true">R</span>
-    <span>RimLang</span>
-    <button type="button" class="exit-button" disabled="@(!RendererInfo.IsInteractive || _snapshot.IsExiting)"
-            @onclick="ExitAsync">Выйти</button>
-</header>
+    <header class="app-header">
+        <span class="app-mark" aria-hidden="true">R</span>
+        <span>RimLang</span>
+        <button type="button" class="exit-button theme-button" disabled="@(!RendererInfo.IsInteractive)"
+                @onclick="ToggleTheme">@(_snapshot.DarkTheme ? "Светлая тема" : "Тёмная тема")</button>
+        <button type="button" class="exit-button" disabled="@(!RendererInfo.IsInteractive || _snapshot.IsExiting)"
+                @onclick="ExitAsync">Выйти</button>
+    </header>
 
-<main class="workspace">
-    <div class="tool-heading">
-        <h1>Исправление кодировки</h1>
-        <p>Приводит XML выбранного языка к UTF-8 с BOM, переносам CRLF и отступам в два пробела.</p>
-    </div>
-
-    <MudPaper Class="tool-panel" Outlined="true" Elevation="0">
-        <div class="folder-fields">
-            <div class="folder-field">
-                <label for="mod-folder" class="field-label">Папка мода</label>
-                <div class="path-controls">
-                    <input class="input" id="mod-folder" value="@_snapshot.ModFolder" readonly placeholder="Папка с переводом" />
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!CanSelect || _dialogOpen)"
-                               OnClick="SelectFolderAsync">Выбрать папку</MudButton>
-                </div>
-            </div>
-            <div class="language-field">
-                <label for="mod-language" class="field-label">Язык</label>
-                <select id="mod-language" class="input" value="@_snapshot.Language"
-                        disabled="@(!CanSelect || _snapshot.Languages.Count == 0)" @onchange="SelectLanguage">
-                    @if (_snapshot.Languages.Count == 0)
-                    {
-                        <option value="">—</option>
-                    }
-                    @foreach (string language in _snapshot.Languages)
-                    {
-                        <option value="@language">@language</option>
-                    }
-                </select>
-            </div>
-        </div>
-
-        @if (_snapshot.ModFolder.Length > 0 && _snapshot.Languages.Count == 0)
-        {
-            <p class="feedback" role="status">В выбранной папке не найдено языков перевода.</p>
-        }
-        @if (_message is { } message)
-        {
-            <p class="feedback" role="status">@message</p>
-        }
-        @if (_snapshot.Warning is { } warning)
-        {
-            <p class="feedback error" role="alert">@warning</p>
-        }
-
-        <div class="tool-actions">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!CanStart)"
-                       OnClick="() => Start(previewOnly: true)">Предпросмотр</MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanStart)"
-                       OnClick="() => Start(previewOnly: false)">Исправить</MudButton>
-            @if (_snapshot.IsRunning && !_snapshot.IsExiting)
+    <div class="modkit-layout">
+        <nav class="tool-navigation" aria-label="Инструменты ModKit">
+            @foreach (var group in ToolCatalog.All.GroupBy(tool => tool.Group))
             {
-                <MudButton Disabled="@(_snapshot.Run!.StopRequested)" OnClick="Stop">Остановить</MudButton>
+                <p>@group.Key</p>
+                <ul>
+                    @foreach (ToolInfo tool in group)
+                    {
+                        <li>
+                            <button type="button" aria-current="@(tool.Id == _snapshot.ToolId ? "page" : null)"
+                                    disabled="@(!CanSelect)" @onclick="() => ChooseTool(tool.Id)">@tool.Title</button>
+                        </li>
+                    }
+                </ul>
             }
-        </div>
-    </MudPaper>
+        </nav>
+        <main class="workspace">
+            @{ ToolInfo toolInfo = ToolCatalog.FindOrDefault(_snapshot.ToolId); }
+            <div class="tool-heading">
+                <h1>@toolInfo.Title</h1>
+                <p>@toolInfo.Description</p>
+            </div>
 
-    @if (_snapshot.Run is { } run)
-    {
-        <EncodingResultPanel @key="_snapshot.Version" Run="run" CanSave="@(!_snapshot.IsExiting && !_dialogOpen)"
-                             OnSave="SaveReportAsync" />
-    }
-    @if (_snapshot.IsExiting)
-    {
-        <p class="feedback" role="status">RimLang завершает работу.</p>
-    }
-</main>
+            <MudPaper Class="tool-panel" Outlined="true" Elevation="0">
+                <div class="folder-fields">
+                    <div class="folder-field">
+                        <label for="mod-folder" class="field-label">Папка мода</label>
+                        <div class="path-controls">
+                            <input class="input" id="mod-folder" value="@_snapshot.ModFolder" readonly placeholder="Папка с переводом" />
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!CanSelect || _dialogOpen)"
+                                       OnClick="SelectFolderAsync">Выбрать папку</MudButton>
+                        </div>
+                    </div>
+                    <div class="language-field">
+                        <label for="mod-language" class="field-label">Язык</label>
+                        <select id="mod-language" class="input" value="@_snapshot.Language"
+                                disabled="@(!CanSelect || _snapshot.Languages.Count == 0)" @onchange="SelectLanguage">
+                            @if (_snapshot.Languages.Count == 0)
+                            {
+                                <option value="">—</option>
+                            }
+                            @foreach (string language in _snapshot.Languages)
+                            {
+                                <option value="@language">@language</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                @if (_snapshot.ModFolder.Length > 0 && _snapshot.Languages.Count == 0)
+                {
+                    <p class="feedback" role="status">В выбранной папке не найдено языков перевода.</p>
+                }
+
+                @if (FileTools.Find(_snapshot.ToolId) is { } fileTool)
+                {
+                    @if (fileTool is StructureTool)
+                    {
+                        <label class="tool-option">
+                            <input type="checkbox" checked="@_snapshot.CheckDeclaration" disabled="@(!CanSelect)"
+                                   @onchange="SetDeclaration" />
+                            Проверять декларацию XML
+                        </label>
+                    }
+                    <div class="tool-actions">
+                        @if (fileTool.SupportsPreview)
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!CanStart)"
+                                       OnClick="() => Start(previewOnly: true)">Предпросмотр</MudButton>
+                        }
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanStart)"
+                                   OnClick="() => Start(previewOnly: false)">@fileTool.RunText</MudButton>
+                    </div>
+                }
+            </MudPaper>
+
+            @if (_snapshot.Progress is { } progress)
+            {
+                <MudPaper Class="result-panel" Outlined="true" Elevation="0">
+                    <p role="status">
+                        @progress.Label
+                        @if (progress.StopRequested)
+                        {
+                            <span> · Остановка…</span>
+                        }
+                        else if (progress.Total > 0)
+                        {
+                            <span> · @progress.Processed из @progress.Total</span>
+                        }
+                    </p>
+                    @if (progress.Total > 0)
+                    {
+                        <progress aria-label="Ход обработки" value="@progress.Processed" max="@progress.Total"></progress>
+                    }
+                    else
+                    {
+                        <progress aria-label="Ход обработки"></progress>
+                    }
+                    @if (progress.Cancellable && !_snapshot.IsExiting)
+                    {
+                        <MudButton Disabled="@progress.StopRequested" OnClick="Stop">Остановить</MudButton>
+                    }
+                </MudPaper>
+            }
+            @if (_message is { } message)
+            {
+                <p class="feedback" role="status">@message</p>
+            }
+            @if (_snapshot.Warning is { } warning)
+            {
+                <p class="feedback error" role="alert">@warning</p>
+            }
+            @if (_snapshot.Error is { } error)
+            {
+                <p class="feedback error" role="alert">@error</p>
+            }
+            @if (_snapshot.IsExiting)
+            {
+                <p class="feedback" role="status">RimLang завершает работу.</p>
+            }
+
+            @switch (_snapshot.ToolId)
+            {
+                case "comment-changes":
+                    <CommentComparisonPanel State="_snapshot" Enabled="@(CanSelect && !_dialogOpen)"
+                                            OnPick="SelectComparisonPathAsync" OnSave="SaveReportAsync" OnChanged="RefreshSnapshot" />
+                    break;
+                case "same-text":
+                    <TextComparisonPanel State="_snapshot" Enabled="@(CanSelect && !_dialogOpen)" OnSave="SaveReportAsync"
+                                         OnChanged="RefreshSnapshot" />
+                    break;
+                case "cases":
+                    <DeclensionPanel State="_snapshot" Enabled="@(CanSelect && !_dialogOpen)" OnChanged="RefreshSnapshot" />
+                    break;
+                default:
+                    @if (_snapshot.Run is { } run)
+                    {
+                        <FileToolResultPanel @key="run" Run="run" CanSave="CanSave" OnSave="SaveReportAsync" />
+                    }
+                    break;
+            }
+        </main>
+    </div>
+</div>

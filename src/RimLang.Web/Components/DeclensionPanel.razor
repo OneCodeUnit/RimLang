@@ -1,0 +1,141 @@
+@inject ModKitWorkspace Workspace
+
+<MudPaper Class="result-panel" Outlined="true" Elevation="0">
+    <div class="result-heading">
+        <div>
+            <h2>Морфер</h2>
+            <p role="status">@QuotaText</p>
+        </div>
+        <MudButton Variant="Variant.Outlined" Disabled="@(!Enabled)" OnClick="RefreshQuota">Обновить лимит</MudButton>
+    </div>
+    @if (State.Language.Length > 0)
+    {
+        <p class="feedback">Папка WordInfo: @WordInfoWriter.FindFolder(State.ModFolder, State.Language)</p>
+    }
+    <label class="tool-option">
+        <input type="checkbox" checked="@Input.SkipExisting" disabled="@(!Enabled)" @onchange="SetSkipExisting" />
+        Пропускать слова, которые уже есть в Case.txt
+    </label>
+    <div class="tool-actions">
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!Enabled || State.Language.Length == 0)"
+                   OnClick="Collect">Собрать слова</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   Disabled="@(!Enabled || SelectedCount == 0 || Input.PendingWords.Count > 0)"
+                   OnClick="() => Decline(false)">Создать файлы</MudButton>
+    </div>
+
+    @if (Input.Collection is { } collection)
+    {
+        <p class="feedback" role="status">Новых слов: @collection.Words.Count · в Case.txt: @collection.AlreadyDeclined · без русских букв: @collection.NotRussian</p>
+        @if (_types.Count > 0)
+        {
+            <fieldset class="def-types">
+                <legend>Типы Def</legend>
+                @foreach (var type in _types)
+                {
+                    <label>
+                        <input type="checkbox" checked="@Input.SelectedTypes.Contains(type.Key)" disabled="@(!Enabled)"
+                               @onchange="args => SetType(type.Key, args.Value is true)" />
+                        @type.Key (@type.Count())
+                    </label>
+                }
+            </fieldset>
+        }
+        @if (collection.BrokenFiles.Count > 0)
+        {
+            <details class="feedback">
+                <summary>Ошибки чтения (@collection.BrokenFiles.Count)</summary>
+                <ul>@foreach (var entry in collection.BrokenFiles) { <li>@entry.FilePath · @entry.Error</li> }</ul>
+            </details>
+        }
+    }
+    @if (Input.PendingWords.Count > 0)
+    {
+        <div class="quota-confirmation">
+            <p>Сегодня можно обработать @Input.PendingWords.Count из @SelectedCount выбранных слов.</p>
+            <div class="tool-actions">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!Enabled)"
+                           OnClick="() => Decline(true)">Обработать первые @Input.PendingWords.Count</MudButton>
+                <MudButton Disabled="@(!Enabled)" OnClick="CancelConfirmation">Отмена</MudButton>
+            </div>
+        </div>
+    }
+    @if (Input.Forms is { } forms && !State.IsRunning)
+    {
+        <p class="feedback" role="status">
+            @(Input.WasCancelled ? "Остановлено. " : string.Empty)Записано: @Input.Written ·
+            без падежей: @forms.Count(word => word.Forms is null) · не обработано: @(Input.Requested - forms.Count)
+        </p>
+    }
+    @if (_rows.Count > 0)
+    {
+        <PagedTable @key="_rows" Name="Склонения и роды" Items="_rows">
+            <Header><th>Слово</th><th>Тип Def</th><th>Род</th><th>Падежи</th></Header>
+            <Row Context="row">
+                <td>@row.Word</td><td>@row.DefType</td><td>@row.GenderText</td><td>@row.FormsText</td>
+            </Row>
+        </PagedTable>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public ModKitSnapshot State { get; set; } = null!;
+    [Parameter] public bool Enabled { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private DeclensionInput Input => State.Declension;
+    private WordCollection? _collection;
+    private IReadOnlyList<DeclinedWord>? _forms;
+    private IReadOnlyList<IGrouping<string, WordEntry>> _types = [];
+    private IReadOnlyList<DeclensionRow> _rows = [];
+    private int SelectedCount => Input.Collection?.Words.Count(word => Input.SelectedTypes.Contains(word.DefType)) ?? 0;
+    private string QuotaText => Input.Quota is int quota ? $"Запросов осталось: {quota}"
+        : Input.QuotaChecked ? "Не удалось получить квоту Морфера." : "Остаток квоты пока неизвестен.";
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_collection, Input.Collection) && ReferenceEquals(_forms, Input.Forms))
+            return;
+        _collection = Input.Collection;
+        _forms = Input.Forms;
+        _types = _collection?.Words.GroupBy(word => word.DefType).OrderByDescending(group => group.Count()).ToArray() ?? [];
+        _rows = _forms is not null ? DeclensionRows.FromDeclined(_forms) : DeclensionRows.FromCollected(_collection?.Words ?? []);
+    }
+
+    private Task SetSkipExisting(ChangeEventArgs args) => Edit(
+        input => input with { SkipExisting = args.Value is true, PendingWords = [], Collection = null });
+    private Task SetType(string type, bool selected) => Edit(input =>
+    {
+        var types = new HashSet<string>(input.SelectedTypes, StringComparer.Ordinal);
+        if (selected)
+            types.Add(type);
+        else
+            types.Remove(type);
+        return input with { SelectedTypes = types, PendingWords = [] };
+    });
+
+    private Task Edit(Func<DeclensionInput, DeclensionInput> edit)
+    {
+        Workspace.EditDeclension(State.Version, edit);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task CancelConfirmation() => Edit(input => input with { PendingWords = [] });
+    private Task Collect()
+    {
+        Workspace.TryCollectWords(State.Version);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task RefreshQuota()
+    {
+        Workspace.TryRefreshQuota(State.Version);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task Decline(bool confirmed)
+    {
+        Workspace.TryDecline(State.Version, confirmed);
+        return OnChanged.InvokeAsync();
+    }
+}

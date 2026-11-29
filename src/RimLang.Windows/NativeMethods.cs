@@ -152,8 +152,8 @@ internal static class NativeMethods
     {
         const uint yesNoCancelWithCancelDefault = 0x0223;
         int choice = MessageBox(0,
-            "Файлы ещё обрабатываются. Дождаться завершения?\n\n" +
-            "Да — дождаться. Нет — остановиться после текущего файла. Отмена — оставить RimLang открытым.",
+            "Операция ещё выполняется. Дождаться завершения?\n\n" +
+            "Да — дождаться. Нет — остановиться в безопасной точке. Отмена — оставить RimLang открытым.",
             "Выход из RimLang", yesNoCancelWithCancelDefault);
         return choice switch
         {

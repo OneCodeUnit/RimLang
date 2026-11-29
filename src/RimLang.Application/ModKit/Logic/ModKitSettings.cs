@@ -22,6 +22,8 @@ public sealed class ModKitSettings
     /// <summary>Последний каталог, в котором был сохранён отчёт.</summary>
     public string ReportFolder { get; set; } = string.Empty;
 
+    public bool DarkTheme { get; set; }
+
     /// <summary>
     /// Загружает настройки из файла. Если файла нет или он повреждён, возвращает настройки по умолчанию.
     /// </summary>

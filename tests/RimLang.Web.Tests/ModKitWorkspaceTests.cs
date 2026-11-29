@@ -6,13 +6,13 @@ using RimLang.ModKit.Logic;
 
 namespace RimLang.Web.Tests;
 
-public class EncodingWorkspaceTests
+public class ModKitWorkspaceTests
 {
     private static readonly byte[] Original = "<LanguageData>\n\t<T>тест</T>\n</LanguageData>"u8.ToArray();
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     [Fact]
-    public async Task Apply_SkipsLinkedSubtreesAndKeepsOtherLanguages()
+    public async Task Encoding_SkipsLinkedSubtreesAndKeepsOtherLanguages()
     {
         DirectoryInfo temp = Directory.CreateTempSubdirectory("RimLang-links-");
         string root = LocalPathPicker.ResolveDirectory(temp.FullName);
@@ -33,12 +33,13 @@ public class EncodingWorkspaceTests
             CreateDirectoryLink(link, external);
             linked = true;
 
-            var workspace = new EncodingWorkspace(Path.Combine(root, "modkit.json"));
+            var workspace = new ModKitWorkspace(Path.Combine(root, "modkit.json"));
+            Assert.True(workspace.SelectTool("encoding", workspace.Snapshot.Version));
             Assert.Null(workspace.SelectModFolder(mod, workspace.Snapshot.Version));
             Assert.True(workspace.TryStart(workspace.Snapshot.Version, previewOnly: false));
             await workspace.PrepareExitAsync(stopOperation: false).WaitAsync(Timeout);
 
-            EncodingRun result = Assert.IsType<EncodingRun>(workspace.Snapshot.Run);
+            FileToolRun result = Assert.IsType<FileToolRun>(workspace.Snapshot.Run);
             ResultRow row = Assert.Single(result.Rows);
             Assert.Equal(FileStatus.Changed, row.Status);
             Assert.Equal(localFile, row.FullPath);
@@ -117,7 +118,7 @@ public class EncodingWorkspaceTests
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         Task? exit = null;
-        EncodingWorkspace? workspace = null;
+        ModKitWorkspace? workspace = null;
         try
         {
             string root = LocalPathPicker.ResolveDirectory(temp.FullName);
@@ -128,7 +129,7 @@ public class EncodingWorkspaceTests
             File.WriteAllBytes(first, Original);
             File.WriteAllBytes(second, Original);
 
-            workspace = new EncodingWorkspace(Path.Combine(root, "modkit.json"), (fixer, path, validate) =>
+            workspace = new ModKitWorkspace(Path.Combine(root, "modkit.json"), (fixer, path, validate) =>
             {
                 if (path == first)
                 {
@@ -138,6 +139,7 @@ public class EncodingWorkspaceTests
                 }
                 return fixer.Process(path, validate);
             });
+            Assert.True(workspace.SelectTool("encoding", workspace.Snapshot.Version));
             Assert.Null(workspace.SelectModFolder(mod, workspace.Snapshot.Version));
             long version = workspace.Snapshot.Version;
             Assert.True(workspace.TryStart(version, previewOnly: false));
@@ -152,7 +154,7 @@ public class EncodingWorkspaceTests
 
             Assert.False(Original.SequenceEqual(File.ReadAllBytes(first)));
             Assert.Equal(stopOperation, Original.SequenceEqual(File.ReadAllBytes(second)));
-            Assert.Equal(stopOperation ? EncodingRunStatus.Cancelled : EncodingRunStatus.Completed, workspace.Snapshot.Run?.Status);
+            Assert.Equal(stopOperation, workspace.Snapshot.Run?.Cancelled);
             Assert.Equal(stopOperation ? 1 : 2, workspace.Snapshot.Run?.Rows.Count);
             Assert.False(workspace.TryStart(workspace.Snapshot.Version, previewOnly: false));
         }

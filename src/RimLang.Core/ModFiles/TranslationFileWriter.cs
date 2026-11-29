@@ -1,3 +1,4 @@
+using RimLang.Core.Common;
 using System.Text;
 using System.Xml.Linq;
 
@@ -19,7 +20,7 @@ public static class TranslationFileWriter
     /// Записывает документ в файл. Документ нужно загружать с <see cref="LoadOptions.PreserveWhitespace"/>,
     /// иначе исчезнут отступы.
     /// </summary>
-    public static void Save(XDocument document, string filePath)
+    public static void Save(XDocument document, string filePath, Action<string>? validateFile = null)
     {
         // Узлы верхнего уровня (корень и редкие комментарии вне него) — каждый с новой строки.
         // Пробелы между ними пропускаем, чтобы не копились пустые строки.
@@ -29,7 +30,11 @@ public static class TranslationFileWriter
             .Select(node => node.ToString(SaveOptions.DisableFormatting));
         string text = Declaration + "\n" + string.Join("\n", nodes) + "\n";
 
-        File.WriteAllText(filePath, NormalizeLineEndings(text), Utf8WithBom);
+        string normalized = NormalizeLineEndings(text);
+        if (validateFile is null)
+            File.WriteAllText(filePath, normalized, Utf8WithBom);
+        else
+            AtomicTextFile.Write(filePath, replace: true, validateFile, writer => writer.Write(normalized));
     }
 
     /// <summary>Приводит все переносы строк (CRLF, CR, LF) к CRLF.</summary>
