@@ -133,7 +133,13 @@ public class ModKitBrowserTests
                 await Expect(FileRow(page, "Long.xml")).ToBeVisibleAsync();
                 await Button(page, "Светлая тема").ClickAsync();
                 await Expect(page.Locator(".rimlang-app")).ToHaveAttributeAsync("data-theme", "light");
-                await Expect(page.Locator(".rimlang-app")).ToHaveCSSAsync("background-color", "rgb(238, 244, 242)");
+                await Expect(page.Locator(".rimlang-app")).ToHaveCSSAsync("background-color", "rgb(244, 245, 241)");
+                await page.SetViewportSizeAsync(390, 844);
+                await Expect(page.GetByLabel("Инструмент", new() { Exact = true })).ToBeVisibleAsync();
+                await page.GetByLabel("Инструмент", new() { Exact = true }).SelectOptionAsync("encoding");
+                await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Исправление кодировки" })).ToBeVisibleAsync();
+                await Expect(page.Locator(".tool-navigation")).ToBeHiddenAsync();
+                Assert.True(await page.Locator("body").EvaluateAsync<bool>("e => e.scrollWidth <= e.clientWidth + 1"));
             });
         }
         finally

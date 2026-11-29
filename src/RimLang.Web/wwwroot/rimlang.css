@@ -390,3 +390,69 @@ body {
     .tool-navigation ul { display: flex; flex-wrap: wrap; margin-bottom: .35rem; }
     .tool-navigation button { padding: .35rem .65rem; }
 }
+
+/* «Мастерская»: спокойные поверхности и компактная рабочая область. */
+.rimlang-app {
+    --workspace: #f4f5f1;
+    --rail: #e9eeea;
+    --rail-active: #d7e8e0;
+    --muted-text: #52655e;
+    --field: #fff;
+    --field-readonly: #f4f5f1;
+    --field-disabled: #edf0ec;
+    --border: #a5b5ad;
+    --line: #d8e1dc;
+    --focus: #285f58;
+    --link: #285f58;
+    color: #1e302e;
+}
+.rimlang-app[data-theme="dark"] {
+    --workspace: #162522;
+    --rail: #1c2f2b;
+    --rail-active: #314d46;
+    --muted-text: #b0c9c2;
+    --field: #203832;
+    --field-readonly: #263e38;
+    --field-disabled: #263632;
+    --border: #668b80;
+    --line: #425b53;
+    --focus: #91d9c6;
+    --link: #a3e5d3;
+    color: #e2efeb;
+}
+.app-header {
+    min-height: 3.75rem;
+    padding: .6rem 1.5rem;
+    background: var(--field);
+    color: inherit;
+    border-bottom: 1px solid var(--line);
+}
+.app-mark { background: #285f58; border: 0; color: #fff; }
+.app-header .exit-button { border-color: var(--border); }
+.app-header .exit-button:hover:not(:disabled), .app-header .exit-button:focus-visible { background: var(--rail-active); }
+.modkit-layout { grid-template-columns: 15rem minmax(0, 1fr); }
+.tool-navigation { padding: 1rem .75rem; }
+.tool-navigation p { font-size: .75rem; letter-spacing: .04em; }
+.tool-navigation button { border: 0; background: transparent; cursor: pointer; }
+.tool-navigation button[aria-current="page"] { color: var(--link); }
+.workspace { width: min(76rem, 100%); padding: 2rem clamp(1rem, 3vw, 2.5rem) 4rem; }
+.tool-heading { margin-bottom: 1.25rem; }
+.tool-heading .tool-group { margin: 0 0 .4rem; font-size: .75rem; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+.tool-heading h1 { font-size: clamp(1.6rem, 3vw, 2rem); margin-bottom: .4rem; }
+.tool-heading p { margin-bottom: 0; }
+.tool-panel, .result-panel { padding: clamp(1.1rem, 2.5vw, 1.5rem); border-radius: .65rem; }
+.panel-heading { font-size: 1rem; font-weight: 650; margin: 0 0 1.1rem; }
+.mobile-navigation { display: none; }
+.rimlang-app[data-theme="dark"] .file-status { background: #354b44; color: #e2efeb; }
+.rimlang-app[data-theme="dark"] .file-status.changed { background: #285447; color: #d6f5e7; }
+.rimlang-app[data-theme="dark"] .file-status.failed { background: #623b3b; color: #ffe2df; }
+@media (max-width: 55rem) {
+    .modkit-layout { display: block; }
+    .tool-navigation { display: none; }
+    .mobile-navigation { display: block; padding: 1rem 1rem 0; }
+    .workspace { padding-top: 1.5rem; }
+}
+@media (max-width: 30rem) {
+    .app-header { padding-inline: .75rem; gap: .5rem; }
+    .app-header .exit-button { padding-inline: .5rem; font-size: .85rem; }
+}

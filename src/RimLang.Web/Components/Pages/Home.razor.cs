@@ -13,7 +13,7 @@ public partial class Home : IAsyncDisposable
 
     private static readonly MudTheme Theme = new()
     {
-        PaletteLight = new PaletteLight { Primary = "#21594f", TextPrimary = "#182b2a" },
+        PaletteLight = new PaletteLight { Primary = "#285f58", TextPrimary = "#1e302e", Surface = "#ffffff", Background = "#f4f5f1" },
         PaletteDark = new PaletteDark
         {
             Primary = "#8ed9c6", TextPrimary = "#e2efeb", TextSecondary = "#b0c9c2",
@@ -92,6 +92,12 @@ public partial class Home : IAsyncDisposable
     {
         _message = Workspace.SelectTool(toolId, _snapshot.Version) ? null : "Рабочая область изменилась.";
         _snapshot = Workspace.Snapshot;
+    }
+
+    private void SelectMobileTool(ChangeEventArgs args)
+    {
+        if (args.Value is string toolId)
+            ChooseTool(toolId);
     }
 
     private void ToggleTheme()

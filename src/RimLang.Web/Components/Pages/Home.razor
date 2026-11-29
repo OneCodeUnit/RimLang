@@ -17,6 +17,20 @@
     </header>
 
     <div class="modkit-layout">
+        <div class="mobile-navigation">
+            <label for="mobile-tool" class="field-label">Инструмент</label>
+            <select id="mobile-tool" class="input" value="@_snapshot.ToolId" disabled="@(!CanSelect)" @onchange="SelectMobileTool">
+                @foreach (var group in ToolCatalog.All.GroupBy(tool => tool.Group))
+                {
+                    <optgroup label="@group.Key">
+                        @foreach (ToolInfo tool in group)
+                        {
+                            <option value="@tool.Id">@tool.Title</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        </div>
         <nav class="tool-navigation" aria-label="Инструменты ModKit">
             @foreach (var group in ToolCatalog.All.GroupBy(tool => tool.Group))
             {
@@ -35,11 +49,13 @@
         <main class="workspace">
             @{ ToolInfo toolInfo = ToolCatalog.FindOrDefault(_snapshot.ToolId); }
             <div class="tool-heading">
+                <p class="tool-group">@toolInfo.Group</p>
                 <h1>@toolInfo.Title</h1>
                 <p>@toolInfo.Description</p>
             </div>
 
             <MudPaper Class="tool-panel" Outlined="true" Elevation="0">
+                <h2 class="panel-heading">Исходные данные</h2>
                 <div class="folder-fields">
                     <div class="folder-field">
                         <label for="mod-folder" class="field-label">Папка мода</label>
