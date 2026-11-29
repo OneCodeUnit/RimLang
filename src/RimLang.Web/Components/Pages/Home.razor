@@ -8,7 +8,7 @@
     <MudDialogProvider />
 
     <header class="app-header">
-        <span class="app-mark" aria-hidden="true">R</span>
+        <img class="app-mark" src="@Assets["rimlang-icon.svg"]" alt="" />
         <span>RimLang</span>
         <button type="button" class="exit-button theme-button" disabled="@(!RendererInfo.IsInteractive)"
                 @onclick="ToggleTheme">@(_snapshot.DarkTheme ? "Светлая тема" : "Тёмная тема")</button>

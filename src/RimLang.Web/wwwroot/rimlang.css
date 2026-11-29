@@ -427,7 +427,7 @@ body {
     color: inherit;
     border-bottom: 1px solid var(--line);
 }
-.app-mark { background: #285f58; border: 0; color: #fff; }
+.app-mark { display: block; border: 0; border-radius: 0; }
 .app-header .exit-button { border-color: var(--border); }
 .app-header .exit-button:hover:not(:disabled), .app-header .exit-button:focus-visible { background: var(--rail-active); }
 .modkit-layout { grid-template-columns: 15rem minmax(0, 1fr); }
@@ -443,7 +443,6 @@ body {
 .tool-panel, .result-panel { padding: clamp(1.1rem, 2.5vw, 1.5rem); border-radius: .65rem; }
 .panel-heading { font-size: 1rem; font-weight: 650; margin: 0 0 1.1rem; }
 .mobile-navigation { display: none; }
-.rimlang-app[data-theme="dark"] .app-mark { background: #77cbd0; color: #172628; }
 .rimlang-app[data-theme="dark"] .file-status { background: #37383a; color: #ededee; }
 .rimlang-app[data-theme="dark"] .file-status.changed { background: #34443a; color: #cbe5ce; }
 .rimlang-app[data-theme="dark"] .file-status.failed { background: #623b3b; color: #ffe2df; }
