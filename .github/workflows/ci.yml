@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,10 +22,45 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '11.0.x'
+          global-json-file: global.json
       - name: Restore
         run: dotnet restore RimLang.slnx
       - name: Build
         run: dotnet build RimLang.slnx --configuration Release --no-restore
       - name: Test
         run: dotnet test RimLang.slnx --configuration Release --no-build
+      - name: Build browser tests
+        run: dotnet build tests/RimLang.Browser.Tests/RimLang.Browser.Tests.csproj --configuration Release
+      - name: Install Chromium and Linux dependencies
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: ./tests/RimLang.Browser.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps --only-shell chromium
+      - name: Install Chromium
+        if: runner.os != 'Linux'
+        shell: pwsh
+        run: ./tests/RimLang.Browser.Tests/bin/Release/net11.0/playwright.ps1 install --only-shell chromium
+      - name: Test in Chromium
+        run: dotnet test tests/RimLang.Browser.Tests/RimLang.Browser.Tests.csproj --configuration Release --no-build
+
+  windows-package:
+    name: Package Windows x64
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Publish self-contained application
+        shell: pwsh
+        run: |
+          dotnet publish src/RimLang.Windows -c Release -r win-x64 --self-contained -o artifacts/RimLang-win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath LICENSE -Destination artifacts/RimLang-win-x64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RimLang-win-x64
+          path: artifacts/RimLang-win-x64/
+          if-no-files-found: error

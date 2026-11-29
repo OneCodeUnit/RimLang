@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
-using RimLang.ModKit.Logic;
+using RimLang.Application;
 using RimLang.Web;
 
 namespace RimLang.Web.Tests;
@@ -80,8 +80,8 @@ public class LocalWebHostTests
 
     private static Task<LocalWebHost> StartHostAsync()
     {
-        string settings = Path.Combine(Path.GetTempPath(), $"RimLang-auth-{Guid.NewGuid():N}", "modkit.json");
-        return LocalWebHost.StartAsync(configureServices: services => services.AddSingleton(new ModKitWorkspace(settings)));
+        string settings = Path.Combine(Path.GetTempPath(), $"RimLang-auth-{Guid.NewGuid():N}");
+        return LocalWebHost.StartAsync(configureServices: services => services.AddSingleton(_ => new ApplicationComposition(settings)));
     }
 
     private static HttpClient CreateClient(Uri address) => new(new SocketsHttpHandler

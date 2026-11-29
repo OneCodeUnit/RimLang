@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using RimLang.Application;
 using RimLang.Application.Files;
 using RimLang.ModKit.Logic;
 using RimLang.Web;
@@ -46,7 +47,11 @@ public class EncodingBrowserTests
         try
         {
             await using LocalWebHost host = await LocalWebHost.StartAsync(
-                configureServices: services => services.AddSingleton(workspace));
+                configureServices: services =>
+                {
+                    services.AddSingleton(_ => new ApplicationComposition(Path.GetDirectoryName(settings)));
+                    services.AddSingleton(workspace);
+                });
             try
             {
                 using IPlaywright playwright = await Playwright.CreateAsync();

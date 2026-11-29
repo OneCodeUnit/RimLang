@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using RimLang.Application;
 using RimLang.Application.Files;
 using RimLang.Core.Models.Morpher;
 using RimLang.Core.Services;
@@ -44,7 +45,7 @@ public class ModKitBrowserTests
         var workspace = new ModKitWorkspace(Path.Combine(root, "settings", "modkit.json"));
         try
         {
-            await RunBrowserAsync(workspace, async page =>
+            await RunBrowserAsync(workspace, root, async page =>
             {
                 await ChooseFolder(page, mod);
                 await Button(page, "Проверить").ClickAsync();
@@ -163,7 +164,7 @@ public class ModKitBrowserTests
         string wordInfo = Write(mod, prefix + "WordInfo/Case.txt", "рука; руки\r\n");
         try
         {
-            await RunBrowserAsync(workspace, async page =>
+            await RunBrowserAsync(workspace, root, async page =>
             {
                 await ChooseFolder(page, mod);
                 await ChooseTool(page, "Склонения и роды");
@@ -193,9 +194,13 @@ public class ModKitBrowserTests
         }
     }
 
-    private static async Task RunBrowserAsync(ModKitWorkspace workspace, Func<IPage, Task> test)
+    private static async Task RunBrowserAsync(ModKitWorkspace workspace, string settingsDirectory, Func<IPage, Task> test)
     {
-        await using LocalWebHost host = await LocalWebHost.StartAsync(configureServices: services => services.AddSingleton(workspace));
+        await using LocalWebHost host = await LocalWebHost.StartAsync(configureServices: services =>
+        {
+            services.AddSingleton(_ => new ApplicationComposition(settingsDirectory));
+            services.AddSingleton(workspace);
+        });
         using IPlaywright playwright = await Playwright.CreateAsync();
         await using IBrowser browser = await playwright.Chromium.LaunchAsync(new()
         {

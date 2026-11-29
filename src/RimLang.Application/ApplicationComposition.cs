@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using RimLang.Application.Settings;
 using RimLang.Core.Modules.GameLocalization;
 using RimLang.Core.Services;
 using RimLang.UpdateGameText.Logic;
@@ -14,11 +15,19 @@ public sealed class ApplicationComposition : IDisposable
     private readonly HttpClient _morpherClient;
     private readonly IGitHubService _gitHub;
 
-    public ApplicationComposition(string? settingsDirectory = null)
+    public ApplicationComposition(string? settingsDirectory = null) : this(settingsDirectory,
+        settingsDirectory is null && OperatingSystem.IsWindows()
+            ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) : null)
+    {
+    }
+
+    internal ApplicationComposition(string? settingsDirectory, string? legacyRoamingDirectory)
     {
         string directory = Path.GetFullPath(settingsDirectory ?? GetUserSettingsDirectory());
         ModKitSettingsPath = Path.Combine(directory, "modkit.json");
         GameTextSettingsPath = Path.Combine(directory, "game-text.json");
+        if (!string.IsNullOrEmpty(legacyRoamingDirectory))
+            LegacySettingsImport.Run(legacyRoamingDirectory, ModKitSettingsPath, GameTextSettingsPath);
 
         _gitHubClient = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
         string version = typeof(ApplicationComposition).Assembly.GetName().Version?.ToString() ?? "1.0";

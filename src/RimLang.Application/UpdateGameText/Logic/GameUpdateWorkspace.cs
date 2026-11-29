@@ -278,11 +278,16 @@ public sealed class GameUpdateWorkspace
     private static GameUpdateSnapshot FromSettings(GameTextSettings settings, long version) => new(version,
         new GameUpdateOptions(settings.GamePath ?? string.Empty, settings.Repository ?? GameTextSettings.DefaultRepository,
             settings.Language ?? GameTextSettings.DefaultLanguage, settings.DebugMode),
-        GitHubTranslationSource.IsRevision(settings.Sha) ? settings.Sha : GameTextSettings.InitialSha);
+        settings.GetStoredRevision());
 
-    private void Persist(GameUpdateOptions options, string revision) => new GameTextSettings
+    private void Persist(GameUpdateOptions options, string revision)
     {
-        GamePath = options.GamePath, Repository = options.Repository, Language = options.Language,
-        Sha = revision, DebugMode = options.DryRun
-    }.Save(_settingsPath);
+        var settings = new GameTextSettings
+        {
+            GamePath = options.GamePath, Repository = options.Repository, Language = options.Language,
+            Sha = revision, DebugMode = options.DryRun
+        };
+        settings.BindStoredRevision();
+        settings.Save(_settingsPath);
+    }
 }

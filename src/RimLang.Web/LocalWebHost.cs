@@ -59,7 +59,8 @@ public sealed class LocalWebHost : IAsyncDisposable
             options.Listen(IPAddress.Loopback, 0);
         });
 
-        builder.Services.AddSingleton(_ => new ApplicationComposition());
+        builder.Services.AddSingleton(_ => new ApplicationComposition(
+            Environment.GetEnvironmentVariable("RIMLANG_SETTINGS_DIRECTORY") is { Length: > 0 } directory ? directory : null));
         builder.Services.AddSingleton(services => services.GetRequiredService<ApplicationComposition>().CreateGameUpdateWorkspace());
         builder.Services.AddSingleton(services =>
         {

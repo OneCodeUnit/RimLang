@@ -1,8 +1,12 @@
 ﻿using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using RimLang.UpdateGameText.Logic;
 
 namespace RimLang.UpdateGameText;
+
+public sealed record GameTextInstallation(string GamePath, string Repository, string Language);
 
 /// <summary>
 /// Настройки отдельного приложения обновления локализации.
@@ -22,6 +26,22 @@ public sealed class GameTextSettings
     public string Sha { get; set; } = InitialSha;
 
     public bool DebugMode { get; set; } = false;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GameTextInstallation? InstalledFor { get; set; }
+
+    internal string GetStoredRevision() => GitHubTranslationSource.IsRevision(Sha) &&
+        GamePath is { } gamePath && Path.IsPathFullyQualified(gamePath) &&
+        Repository is { } repository && GitHubTranslationSource.IsRepositoryName(repository) &&
+        Language is { } language && TranslationArchive.IsPathSegment(language) &&
+        (InstalledFor is null || InstalledFor == new GameTextInstallation(gamePath, repository, language))
+            ? Sha : InitialSha;
+
+    internal void BindStoredRevision()
+    {
+        Sha = GetStoredRevision();
+        InstalledFor = Sha == InitialSha ? null : new GameTextInstallation(GamePath, Repository, Language);
+    }
 
     /// <summary>
     /// Загружает настройки из файла. Если файла нет или он повреждён, возвращает настройки по умолчанию.
@@ -76,5 +96,6 @@ public sealed class GameTextSettings
         Language = DefaultLanguage;
         Sha = InitialSha;
         DebugMode = false;
+        InstalledFor = null;
     }
 }
