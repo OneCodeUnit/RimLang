@@ -121,7 +121,8 @@ public class ModKitBrowserTests
                 await ChooseTool(page, "Проверка структуры");
                 await Button(page, "Тёмная тема").ClickAsync();
                 await Expect(page.Locator(".rimlang-app")).ToHaveAttributeAsync("data-theme", "dark");
-                await Expect(page.Locator(".rimlang-app")).ToHaveCSSAsync("background-color", "rgb(22, 37, 34)");
+                await Expect(page.Locator(".rimlang-app")).ToHaveCSSAsync("background-color", "rgb(32, 32, 34)");
+                await Expect(page.Locator(".tool-navigation")).ToHaveCSSAsync("background-color", "rgb(36, 36, 38)");
                 await Button(page, "Проверить").ClickAsync();
                 await Expect(FileRow(page, "Long.xml")).ToContainTextAsync(longFolder);
                 await Expect(page.Locator("tbody tr")).ToHaveCountAsync(50);

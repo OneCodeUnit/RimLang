@@ -16,8 +16,8 @@ public partial class Home : IAsyncDisposable
         PaletteLight = new PaletteLight { Primary = "#285f58", TextPrimary = "#1e302e", Surface = "#ffffff", Background = "#f4f5f1" },
         PaletteDark = new PaletteDark
         {
-            Primary = "#8ed9c6", TextPrimary = "#e2efeb", TextSecondary = "#b0c9c2",
-            Surface = "#223431", Background = "#162522", DrawerBackground = "#223431"
+            Primary = "#77cbd0", PrimaryContrastText = "#172628", TextPrimary = "#ededee", TextSecondary = "#bdbdc1",
+            Surface = "#29292b", Background = "#202022", DrawerBackground = "#242426"
         }
     };
 

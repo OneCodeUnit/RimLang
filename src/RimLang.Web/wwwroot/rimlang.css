@@ -407,18 +407,18 @@ body {
     color: #1e302e;
 }
 .rimlang-app[data-theme="dark"] {
-    --workspace: #162522;
-    --rail: #1c2f2b;
-    --rail-active: #314d46;
-    --muted-text: #b0c9c2;
-    --field: #203832;
-    --field-readonly: #263e38;
-    --field-disabled: #263632;
-    --border: #668b80;
-    --line: #425b53;
-    --focus: #91d9c6;
-    --link: #a3e5d3;
-    color: #e2efeb;
+    --workspace: #202022;
+    --rail: #242426;
+    --rail-active: #37383a;
+    --muted-text: #bdbdc1;
+    --field: #29292b;
+    --field-readonly: #202022;
+    --field-disabled: #333335;
+    --border: #626267;
+    --line: #49494c;
+    --focus: #77cbd0;
+    --link: #91d7da;
+    color: #ededee;
 }
 .app-header {
     min-height: 3.75rem;
@@ -443,9 +443,12 @@ body {
 .tool-panel, .result-panel { padding: clamp(1.1rem, 2.5vw, 1.5rem); border-radius: .65rem; }
 .panel-heading { font-size: 1rem; font-weight: 650; margin: 0 0 1.1rem; }
 .mobile-navigation { display: none; }
-.rimlang-app[data-theme="dark"] .file-status { background: #354b44; color: #e2efeb; }
-.rimlang-app[data-theme="dark"] .file-status.changed { background: #285447; color: #d6f5e7; }
+.rimlang-app[data-theme="dark"] .app-mark { background: #77cbd0; color: #172628; }
+.rimlang-app[data-theme="dark"] .file-status { background: #37383a; color: #ededee; }
+.rimlang-app[data-theme="dark"] .file-status.changed { background: #34443a; color: #cbe5ce; }
 .rimlang-app[data-theme="dark"] .file-status.failed { background: #623b3b; color: #ffe2df; }
+.rimlang-app[data-theme="dark"] input[type="checkbox"],
+.rimlang-app[data-theme="dark"] progress { accent-color: #77cbd0; }
 @media (max-width: 55rem) {
     .modkit-layout { display: block; }
     .tool-navigation { display: none; }
