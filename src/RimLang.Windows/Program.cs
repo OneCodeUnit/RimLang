@@ -69,7 +69,22 @@ internal static class Program
                     NativeMethods.ShowError("Не удалось открыть браузер по умолчанию.");
             }
 
-            using var tray = new TrayWindow(OpenBrowser);
+            bool exitRequested = false;
+            async void RequestExit()
+            {
+                if (exitRequested)
+                    return;
+
+                bool? stopOperation = host.Exit.IsOperationRunning ? NativeMethods.AskHowToExit() : false;
+                if (stopOperation is null)
+                    return;
+
+                exitRequested = true;
+                await host.Exit.ExitAsync(stopOperation.Value);
+            }
+
+            using var tray = new TrayWindow(OpenBrowser, RequestExit);
+            using var closeOnShutdown = host.ApplicationStopping.Register(tray.Close);
             using var stopping = new CancellationTokenSource();
             Task listener = ListenForActivationAsync(pipeName, tray.RequestOpen, stopping.Token);
             try

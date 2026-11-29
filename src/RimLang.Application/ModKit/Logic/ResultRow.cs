@@ -89,13 +89,15 @@ public static class ResultRows
     /// </summary>
     public static void WriteReport(string reportPath, string title, IEnumerable<ResultRow> rows)
     {
-        var builder = new StringBuilder();
-        builder.AppendLine(title);
-        builder.AppendLine("Результат\tМодуль\tФайл\tПодробности");
+        using var writer = new StreamWriter(reportPath, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        WriteReport(writer, title, rows);
+    }
 
+    public static void WriteReport(TextWriter writer, string title, IEnumerable<ResultRow> rows)
+    {
+        writer.WriteLine(title);
+        writer.WriteLine("Результат\tМодуль\tФайл\tПодробности");
         foreach (ResultRow row in rows)
-            builder.AppendLine($"{row.StatusText}\t{row.Module}\t{row.RelativePath}\t{row.Message}");
-
-        File.WriteAllText(reportPath, builder.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            writer.WriteLine($"{row.StatusText}\t{row.Module}\t{row.RelativePath}\t{row.Message}");
     }
 }

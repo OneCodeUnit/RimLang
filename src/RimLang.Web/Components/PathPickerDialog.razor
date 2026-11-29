@@ -1,0 +1,184 @@
+<MudDialog>
+    <DialogContent>
+        <label for="picker-path" class="field-label">Абсолютный путь</label>
+        <div class="path-controls">
+            <input id="picker-path" class="input" @bind="_path" @bind:event="oninput" @onkeydown="OnPathKeyDown" />
+            <MudButton Variant="Variant.Outlined" OnClick="() => Browse(_path)">Перейти</MudButton>
+            <MudButton Variant="Variant.Outlined" Disabled="@(_listing?.Parent is null)" OnClick="GoUp">Вверх</MudButton>
+        </div>
+
+        @if (_listing is { } current)
+        {
+            <p class="picker-current" title="@current.FullPath">@current.FullPath</p>
+            <ul class="picker-list" aria-label="Содержимое папки">
+                @foreach (LocalPathEntry entry in current.Entries)
+                {
+                    <li @key="entry.FullPath">
+                        <button type="button" class="picker-entry" @onclick="() => OpenEntry(entry)">
+                            <span class="entry-kind">@(entry.IsDirectory ? "Папка" : "Файл")</span>
+                            <span>@entry.Name</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+            @if (current.Entries.Count == 0)
+            {
+                <p class="field-note">Папка пуста.</p>
+            }
+        }
+
+        @if (Mode != PathPickerMode.Directory)
+        {
+            <label for="picker-file" class="field-label file-label">Имя файла</label>
+            <input id="picker-file" class="input" @bind="_fileName" @bind:event="oninput" />
+        }
+        @if (_error is not null)
+        {
+            <p class="feedback error" role="alert">@_error</p>
+        }
+        @if (_replacePath is not null)
+        {
+            <p class="feedback" role="status">Заменить существующий файл «@Path.GetFileName(_replacePath)»?</p>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Dialog.Cancel">Отмена</MudButton>
+        @if (_replacePath is { } existing)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Warning"
+                       OnClick="() => ConfirmReplace(existing)">Заменить файл</MudButton>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Choose">
+            @(Mode == PathPickerMode.SaveFile ? "Сохранить" : Mode == PathPickerMode.OpenFile ? "Выбрать файл" : "Выбрать")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [Parameter, EditorRequired] public string InitialDirectory { get; set; } = string.Empty;
+    [Parameter] public PathPickerMode Mode { get; set; }
+    [Parameter] public string SuggestedFileName { get; set; } = string.Empty;
+
+    private LocalDirectoryListing? _listing;
+    private string _path = string.Empty;
+    private string _fileName = string.Empty;
+    private string? _error;
+    private string? _replacePath;
+
+    protected override void OnInitialized()
+    {
+        _fileName = SuggestedFileName;
+        string fallback = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (fallback.Length == 0)
+            fallback = Path.GetPathRoot(AppContext.BaseDirectory)!;
+        Browse(fallback);
+        if (InitialDirectory.Length > 0 && InitialDirectory != fallback)
+            Browse(InitialDirectory);
+    }
+
+    private void Browse(string path)
+    {
+        _replacePath = null;
+        _path = path;
+        try
+        {
+            _listing = LocalPathPicker.Browse(path, Mode);
+            _path = _listing.FullPath;
+            _error = null;
+        }
+        catch (Exception exception) when (IsPathError(exception))
+        {
+            _error = $"Не удалось открыть папку. {exception.Message}";
+        }
+    }
+
+    private void OnPathKeyDown(KeyboardEventArgs key)
+    {
+        if (key.Key == "Enter")
+            Browse(_path);
+    }
+
+    private void GoUp()
+    {
+        if (_listing?.Parent is { } parent)
+            Browse(parent);
+    }
+
+    private void OpenEntry(LocalPathEntry entry)
+    {
+        if (entry.IsDirectory)
+        {
+            Browse(entry.FullPath);
+            return;
+        }
+
+        _replacePath = null;
+        _path = _listing!.FullPath;
+        _fileName = entry.Name;
+    }
+
+    private void Choose()
+    {
+        _replacePath = null;
+        try
+        {
+            if (Mode == PathPickerMode.Directory)
+            {
+                if (_listing?.FullPath == _path)
+                    LocalPathPicker.RequireDirectoryWithoutLinks(_path);
+                LocalDirectoryListing selection = LocalPathPicker.Browse(_path, Mode);
+                Dialog.Close(DialogResult.Ok(new PathPickerSelection(selection.FullPath, Replace: false)));
+                return;
+            }
+
+            string file = ResolveFile();
+            if (Mode == PathPickerMode.SaveFile && File.Exists(file))
+            {
+                _replacePath = file;
+                _error = null;
+                return;
+            }
+            Dialog.Close(DialogResult.Ok(new PathPickerSelection(file, Replace: false)));
+        }
+        catch (Exception exception) when (IsPathError(exception))
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private string ResolveFile()
+    {
+        string candidate = _path;
+        if (_listing?.FullPath == _path)
+        {
+            LocalPathPicker.RequireDirectoryWithoutLinks(_path);
+            if (string.IsNullOrWhiteSpace(_fileName) || _fileName != Path.GetFileName(_fileName))
+                throw new IOException("Введите имя файла или его полный путь.");
+            candidate = Path.Combine(_path, _fileName);
+        }
+        if (Mode == PathPickerMode.SaveFile && !Path.HasExtension(candidate))
+            candidate += ".txt";
+        return LocalPathPicker.SelectFile(candidate, Mode);
+    }
+
+    private void ConfirmReplace(string existing)
+    {
+        try
+        {
+            if (ResolveFile() == existing)
+                Dialog.Close(DialogResult.Ok(new PathPickerSelection(existing, Replace: true)));
+            else
+                Choose();
+        }
+        catch (Exception exception) when (IsPathError(exception))
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private static bool IsPathError(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException;
+
+    public sealed record PathPickerSelection(string FullPath, bool Replace);
+}

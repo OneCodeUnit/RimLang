@@ -13,10 +13,12 @@ public static class ModFolderScanner
     /// Возвращает названия всех языков, найденных в папках Languages мода, по алфавиту.
     /// </summary>
     /// <param name="modPath">Путь к папке мода.</param>
-    public static IReadOnlyList<string> FindLanguages(string modPath)
+    public static IReadOnlyList<string> FindLanguages(string modPath) => FindLanguages(modPath, skipLinks: false);
+
+    public static IReadOnlyList<string> FindLanguages(string modPath, bool skipLinks)
     {
-        return FindLanguagesFolders(modPath)
-            .SelectMany(folder => Directory.GetDirectories(folder.Path))
+        return FindLanguagesFolders(modPath, skipLinks)
+            .SelectMany(folder => GetDirectories(folder.Path, skipLinks))
             .Select(Path.GetFileName)
             .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -30,21 +32,24 @@ public static class ModFolderScanner
     /// </summary>
     /// <param name="modPath">Путь к папке мода.</param>
     /// <param name="language">Название папки языка, например "Russian".</param>
-    public static IReadOnlyList<TranslationFileInfo> Scan(string modPath, string language)
+    public static IReadOnlyList<TranslationFileInfo> Scan(string modPath, string language) =>
+        Scan(modPath, language, skipLinks: false);
+
+    public static IReadOnlyList<TranslationFileInfo> Scan(string modPath, string language, bool skipLinks)
     {
         var files = new List<TranslationFileInfo>();
 
-        foreach ((string? module, string languagesPath) in FindLanguagesFolders(modPath))
+        foreach ((string? module, string languagesPath) in FindLanguagesFolders(modPath, skipLinks))
         {
             string languagePath = Path.Combine(languagesPath, language);
-            if (!Directory.Exists(languagePath))
+            if (!HasDirectory(languagePath, skipLinks))
                 continue;
 
-            IEnumerable<string> xmlFiles = Directory
-                .GetFiles(languagePath, "*.xml", SearchOption.AllDirectories)
-                .Order(StringComparer.OrdinalIgnoreCase);
+            IEnumerable<string> xmlFiles = skipLinks
+                ? Directory.EnumerateFiles(languagePath, "*.xml", WithoutLinks(recursive: true))
+                : Directory.GetFiles(languagePath, "*.xml", SearchOption.AllDirectories);
 
-            foreach (string file in xmlFiles)
+            foreach (string file in xmlFiles.Order(StringComparer.OrdinalIgnoreCase))
                 files.Add(Describe(file, languagePath, module));
         }
 
@@ -78,20 +83,48 @@ public static class ModFolderScanner
     /// Ищет папки Languages в корне мода и на один уровень ниже (в папках модулей).
     /// Для корня модуль равен <c>null</c>.
     /// </summary>
-    private static IEnumerable<(string? Module, string Path)> FindLanguagesFolders(string modPath)
+    private static IEnumerable<(string? Module, string Path)> FindLanguagesFolders(string modPath, bool skipLinks)
     {
-        if (!Directory.Exists(modPath))
+        if (!HasDirectory(modPath, skipLinks))
             yield break;
 
         string rootLanguages = Path.Combine(modPath, LanguagesFolderName);
-        if (Directory.Exists(rootLanguages))
+        if (HasDirectory(rootLanguages, skipLinks))
             yield return (null, rootLanguages);
 
-        foreach (string moduleDirectory in Directory.GetDirectories(modPath).Order(StringComparer.OrdinalIgnoreCase))
+        foreach (string moduleDirectory in GetDirectories(modPath, skipLinks).Order(StringComparer.OrdinalIgnoreCase))
         {
             string moduleLanguages = Path.Combine(moduleDirectory, LanguagesFolderName);
-            if (Directory.Exists(moduleLanguages))
+            if (HasDirectory(moduleLanguages, skipLinks))
                 yield return (Path.GetFileName(moduleDirectory), moduleLanguages);
         }
     }
+
+    private static IEnumerable<string> GetDirectories(string path, bool skipLinks) => skipLinks
+        ? Directory.EnumerateDirectories(path, "*", WithoutLinks(recursive: false))
+        : Directory.GetDirectories(path);
+
+    private static bool HasDirectory(string path, bool skipLinks)
+    {
+        if (!skipLinks)
+            return Directory.Exists(path);
+
+        try
+        {
+            FileAttributes attributes = File.GetAttributes(path);
+            return (attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == FileAttributes.Directory;
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    private static EnumerationOptions WithoutLinks(bool recursive) => new()
+    {
+        AttributesToSkip = FileAttributes.ReparsePoint,
+        IgnoreInaccessible = false,
+        RecurseSubdirectories = recursive,
+        MatchType = MatchType.Win32
+    };
 }

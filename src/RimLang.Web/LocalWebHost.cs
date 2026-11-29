@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Mvc;
 using MudBlazor.Services;
 using RimLang.Application;
+using RimLang.ModKit.Logic;
 using RimLang.Web.Components;
 
 namespace RimLang.Web;
@@ -31,7 +32,8 @@ public sealed class LocalWebHost : IAsyncDisposable
     public Uri Address { get; }
 
     public static async Task<LocalWebHost> StartAsync(
-        Assembly? assetAssembly = null, CancellationToken cancellationToken = default)
+        Assembly? assetAssembly = null, CancellationToken cancellationToken = default,
+        Action<IServiceCollection>? configureServices = null)
     {
         // Chromium treats *.localhost as loopback. Each instance gets its own cookie host.
         string name = $"rimlang-{Guid.NewGuid():N}";
@@ -57,6 +59,12 @@ public sealed class LocalWebHost : IAsyncDisposable
         });
 
         builder.Services.AddSingleton(_ => new ApplicationComposition());
+        builder.Services.AddSingleton(services =>
+            new EncodingWorkspace(services.GetRequiredService<ApplicationComposition>().ModKitSettingsPath));
+        builder.Services.AddSingleton<LocalApplicationExit>();
+        builder.Services.AddHostedService(services => services.GetRequiredService<LocalApplicationExit>());
+        // Limit the network drain. LocalApplicationExit still joins the file worker before disposal.
+        builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(5));
         builder.Services.AddSingleton(tickets);
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();
         builder.Services.AddMudServices();
@@ -80,6 +88,7 @@ public sealed class LocalWebHost : IAsyncDisposable
             });
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+        configureServices?.Invoke(builder.Services);
 
         WebApplication app = builder.Build();
         app.Use((context, next) => LocalRequest.InvokeAsync(context, next, host));
@@ -128,6 +137,10 @@ public sealed class LocalWebHost : IAsyncDisposable
     }
 
     public Task WaitForShutdownAsync() => _app.WaitForShutdownAsync();
+
+    public CancellationToken ApplicationStopping => _app.Lifetime.ApplicationStopping;
+
+    public LocalApplicationExit Exit => _app.Services.GetRequiredService<LocalApplicationExit>();
 
     public async ValueTask DisposeAsync()
     {

@@ -1,0 +1,15 @@
+<MudDialog>
+    <DialogContent>
+        <p>Файлы ещё обрабатываются. Можно дождаться результата или остановиться после текущего файла.</p>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Dialog.Cancel">Отмена</MudButton>
+        <MudButton Variant="Variant.Outlined" OnClick="() => Choose(true)">Остановить и выйти</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => Choose(false)">Дождаться и выйти</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    private void Choose(bool stopOperation) => Dialog.Close(DialogResult.Ok(stopOperation));
+}

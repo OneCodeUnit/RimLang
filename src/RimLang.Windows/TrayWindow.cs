@@ -9,9 +9,11 @@ internal sealed class TrayWindow : IDisposable
     private const string WindowClass = "RimLang.NotificationWindow";
     private const uint TrayMessage = 0x8000;
     private const uint OpenMessage = 0x8001;
+    private const uint CloseMessage = 0x8002;
     private const uint OpenMenuItem = 1;
     private const uint ExitMenuItem = 2;
     private readonly Action _openBrowser;
+    private readonly Action _requestExit;
     private readonly WindowProc _windowProc;
     private readonly nint _module;
     private readonly uint _taskbarCreated;
@@ -19,9 +21,10 @@ internal sealed class TrayWindow : IDisposable
     private bool _registered;
     private bool _iconAdded;
 
-    public TrayWindow(Action openBrowser)
+    public TrayWindow(Action openBrowser, Action requestExit)
     {
         _openBrowser = openBrowser;
+        _requestExit = requestExit;
         _windowProc = ProcessMessage;
         _module = GetModuleHandle(null);
         _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
@@ -57,6 +60,13 @@ internal sealed class TrayWindow : IDisposable
         nint window = _window;
         if (window != 0)
             PostMessage(window, OpenMessage, 0, 0);
+    }
+
+    public void Close()
+    {
+        nint window = _window;
+        if (window != 0)
+            PostMessage(window, CloseMessage, 0, 0);
     }
 
     public void Run()
@@ -98,6 +108,9 @@ internal sealed class TrayWindow : IDisposable
                 }
                 return 0;
             case 0x0010: // WM_CLOSE
+                _requestExit();
+                return 0;
+            case CloseMessage:
                 RemoveIcon();
                 DestroyWindow(window);
                 return 0;

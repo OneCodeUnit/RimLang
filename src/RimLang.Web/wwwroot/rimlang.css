@@ -45,16 +45,16 @@ body {
 }
 
 .workspace {
-    width: min(64rem, 100%);
+    width: min(82rem, 100%);
     margin-inline: auto;
-    padding: clamp(1rem, 7vw, 5rem) clamp(1rem, 5vw, 3rem);
+    padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem) 4rem;
 }
 
-.status-card, .launch-card {
-    padding: clamp(1.5rem, 5vw, 3rem);
+.tool-panel, .result-panel, .launch-card {
+    padding: clamp(1.25rem, 3vw, 2rem);
 }
 
-.status-card h1, .launch-card h1 {
+.tool-heading h1, .launch-card h1 {
     margin-block: 0 .7rem;
     font-size: clamp(1.75rem, 4vw, 2.5rem);
     line-height: 1.2;
@@ -62,12 +62,220 @@ body {
     font-weight: 650;
 }
 
-.status-actions {
+.tool-heading {
+    margin-bottom: 1.5rem;
+}
+
+.tool-heading p, .result-heading p, .field-note, .picker-current {
+    color: #425a56;
+}
+
+.folder-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 18rem);
+    gap: .85rem 1.25rem;
+}
+
+.field-label {
+    display: block;
+    margin-bottom: .35rem;
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.path-controls {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: .75rem 1rem;
-    margin-top: 1.75rem;
+    gap: .6rem;
+}
+
+.path-controls .input {
+    flex: 1 0 min(100%, 14rem);
+}
+
+.input {
+    width: 100%;
+    min-width: 0;
+    padding: .6rem .75rem;
+    border: 1px solid #95aaa4;
+    border-radius: .4rem;
+    color: inherit;
+    background-color: #fff;
+    font: inherit;
+}
+
+.input:read-only {
+    background-color: #f4f8f6;
+}
+
+.input:disabled {
+    color: #566b67;
+    background: #edf2ef;
+}
+
+.input:focus-visible, .exit-button:focus-visible, .picker-entry:focus-visible {
+    outline: 2px solid #398a75;
+    outline-offset: 2px;
+}
+
+.tool-actions, .result-tools, .result-pagination {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .6rem;
+}
+
+.tool-actions {
+    margin-top: 1.2rem;
+}
+
+.result-tools .input {
+    width: auto;
+}
+
+.result-tools, .result-pagination {
+    margin-top: 1rem;
+}
+
+.exit-button {
+    margin-left: auto;
+    border: 1px solid #79958e;
+    border-radius: .4rem;
+    padding: .4rem .9rem;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+
+.exit-button:hover:not(:disabled), .exit-button:focus-visible {
+    background: #29423e;
+}
+
+.exit-button:disabled {
+    opacity: .65;
+    cursor: default;
+}
+
+.result-panel {
+    margin-top: 1rem;
+}
+
+.result-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem 1.2rem;
+}
+
+.result-heading h2 {
+    margin: 0 0 .25rem;
+    font-size: 1.25rem;
+    font-weight: 650;
+}
+
+.result-panel progress {
+    display: block;
+    width: min(28rem, 100%);
+    margin-top: .85rem;
+    accent-color: #21594f;
+}
+
+.result-table {
+    margin-top: .8rem;
+    overflow-x: auto;
+}
+
+.result-table table {
+    width: 100%;
+    min-width: 37rem;
+    border-collapse: collapse;
+    font-size: .9rem;
+}
+
+.result-table th, .result-table td {
+    padding: .65rem .75rem;
+    border-bottom: 1px solid #dfe8e4;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.result-table th {
+    background: #f0f5f2;
+}
+
+.file-status {
+    display: inline-block;
+    min-width: max-content;
+    border-radius: .3rem;
+    padding: .14rem .4rem;
+    background: #edf1ef;
+    color: #465955;
+}
+
+.file-status.changed {
+    color: #174b3d;
+    background: #dcefe6;
+}
+
+.file-status.failed {
+    color: #872a2a;
+    background: #f9e5e5;
+}
+
+.feedback, .picker-current {
+    margin-top: .75rem;
+    overflow-wrap: anywhere;
+}
+
+.feedback.error {
+    color: #872a2a;
+}
+
+.picker-list {
+    max-height: min(18rem, 35vh);
+    margin: .5rem 0 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid #dfe8e4;
+    border-radius: .4rem;
+}
+
+.picker-entry {
+    display: flex;
+    align-items: baseline;
+    gap: .75rem;
+    width: 100%;
+    border-bottom: 1px solid #edf2ef;
+    padding: .55rem .75rem;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.picker-entry:hover, .picker-entry:focus-visible {
+    background: #eef5f1;
+}
+
+.entry-kind {
+    min-width: 3rem;
+    color: #425a56;
+    font-size: .875rem;
+}
+
+.file-label {
+    margin-top: .85rem;
+}
+
+@media (max-width: 42rem) {
+    .folder-fields {
+        grid-template-columns: 1fr;
+    }
 }
 
 .launch-card {

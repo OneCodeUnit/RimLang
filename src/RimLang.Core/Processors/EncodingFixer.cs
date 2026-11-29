@@ -1,3 +1,4 @@
+using RimLang.Core.Common;
 using RimLang.Core.ModFiles;
 using RimLang.Core.Processing;
 using System.Text;
@@ -23,12 +24,26 @@ public partial class EncodingFixer : IFileProcessor
     /// </summary>
     public bool PreviewOnly { get; init; }
 
-    public FileResult Process(string filePath)
+    public FileResult Process(string filePath) => Process(filePath, validateFile: null);
+
+    public FileResult Process(string filePath, Action<string>? validateFile)
     {
         byte[] bytes;
         try
         {
-            bytes = File.ReadAllBytes(filePath);
+            if (validateFile is null)
+            {
+                bytes = File.ReadAllBytes(filePath);
+            }
+            else
+            {
+                validateFile(filePath);
+                using var source = File.OpenRead(filePath);
+                validateFile(filePath);
+                using var buffer = new MemoryStream();
+                source.CopyTo(buffer);
+                bytes = buffer.ToArray();
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -71,7 +86,14 @@ public partial class EncodingFixer : IFileProcessor
 
         try
         {
-            File.WriteAllText(filePath, fixedText, TranslationFileWriter.Utf8WithBom);
+            if (validateFile is null)
+            {
+                File.WriteAllText(filePath, fixedText, TranslationFileWriter.Utf8WithBom);
+            }
+            else
+            {
+                AtomicTextFile.Write(filePath, replace: true, validateFile, writer => writer.Write(fixedText));
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

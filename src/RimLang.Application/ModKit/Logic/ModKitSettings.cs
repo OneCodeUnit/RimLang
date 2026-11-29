@@ -19,6 +19,9 @@ public sealed class ModKitSettings
     /// <summary>Идентификатор последнего выбранного инструмента (см. <see cref="ToolCatalog"/>).</summary>
     public string LastToolId { get; set; } = string.Empty;
 
+    /// <summary>Последний каталог, в котором был сохранён отчёт.</summary>
+    public string ReportFolder { get; set; } = string.Empty;
+
     /// <summary>
     /// Загружает настройки из файла. Если файла нет или он повреждён, возвращает настройки по умолчанию.
     /// </summary>

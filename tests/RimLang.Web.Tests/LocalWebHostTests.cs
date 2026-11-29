@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using RimLang.ModKit.Logic;
 using RimLang.Web;
 
 namespace RimLang.Web.Tests;
@@ -10,7 +12,7 @@ public class LocalWebHostTests
     [Fact]
     public async Task Session_RequiresOneTimeTicketAndAntiforgeryAndProtectsInteractiveEndpoint()
     {
-        await using LocalWebHost host = await LocalWebHost.StartAsync();
+        await using LocalWebHost host = await StartHostAsync();
         using HttpClient client = CreateClient(host.Address);
 
         using HttpResponseMessage anonymous = await client.GetAsync("/");
@@ -49,7 +51,7 @@ public class LocalWebHostTests
 
         using HttpResponseMessage home = await SendAsync(client, HttpMethod.Get, "/", cookie);
         home.EnsureSuccessStatusCode();
-        Assert.Contains("Локализация RimWorld", WebUtility.HtmlDecode(await home.Content.ReadAsStringAsync()));
+        Assert.Contains("Исправление кодировки", WebUtility.HtmlDecode(await home.Content.ReadAsStringAsync()));
         Assert.Contains("frame-ancestors 'none'", home.Headers.GetValues("Content-Security-Policy").Single());
         Assert.True(home.Headers.CacheControl?.NoStore);
 
@@ -61,7 +63,7 @@ public class LocalWebHostTests
     [Fact]
     public async Task Host_RejectsUnexpectedAuthorityAndServesLocalAssets()
     {
-        await using LocalWebHost host = await LocalWebHost.StartAsync();
+        await using LocalWebHost host = await StartHostAsync();
         using HttpClient client = CreateClient(host.Address);
         using var wrongHost = new HttpRequestMessage(HttpMethod.Get, "/launch");
         wrongHost.Headers.Host = $"127.0.0.1:{host.Address.Port}";
@@ -74,6 +76,12 @@ public class LocalWebHostTests
         using HttpResponseMessage font = await client.GetAsync("/fonts/roboto-cyrillic.woff2");
         font.EnsureSuccessStatusCode();
         Assert.Equal("wOF2"u8.ToArray(), (await font.Content.ReadAsByteArrayAsync())[..4]);
+    }
+
+    private static Task<LocalWebHost> StartHostAsync()
+    {
+        string settings = Path.Combine(Path.GetTempPath(), $"RimLang-auth-{Guid.NewGuid():N}", "modkit.json");
+        return LocalWebHost.StartAsync(configureServices: services => services.AddSingleton(new EncodingWorkspace(settings)));
     }
 
     private static HttpClient CreateClient(Uri address) => new(new SocketsHttpHandler

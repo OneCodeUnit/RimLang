@@ -147,4 +147,19 @@ internal static class NativeMethods
     private static extern int MessageBox(nint window, string message, string title, uint type);
 
     internal static void ShowError(string message) => MessageBox(0, message, "RimLang", 0x10);
+
+    internal static bool? AskHowToExit()
+    {
+        const uint yesNoCancelWithCancelDefault = 0x0223;
+        int choice = MessageBox(0,
+            "Файлы ещё обрабатываются. Дождаться завершения?\n\n" +
+            "Да — дождаться. Нет — остановиться после текущего файла. Отмена — оставить RimLang открытым.",
+            "Выход из RimLang", yesNoCancelWithCancelDefault);
+        return choice switch
+        {
+            6 => false,
+            7 => true,
+            _ => null
+        };
+    }
 }
