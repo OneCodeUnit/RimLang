@@ -1,0 +1,39 @@
+@page "/"
+@rendermode InteractiveServer
+
+<PageTitle>RimLang</PageTitle>
+
+<MudThemeProvider Theme="Theme" />
+
+<header class="app-header">
+    <span class="app-mark" aria-hidden="true">R</span>
+    <span>RimLang</span>
+</header>
+<main class="workspace">
+    <MudPaper Class="status-card" Outlined="true" Elevation="0">
+        <MudText Typo="Typo.h1">Локализация RimWorld</MudText>
+        <MudText Typo="Typo.body1">Рабочая область для перевода модов и обновления перевода игры.</MudText>
+        <div class="status-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!RendererInfo.IsInteractive)"
+                       OnClick="CheckConnection">
+                Проверить связь
+            </MudButton>
+            <span role="status">@_status</span>
+        </div>
+    </MudPaper>
+</main>
+
+@code {
+    private static readonly MudTheme Theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#21594f",
+            TextPrimary = "#182b2a"
+        }
+    };
+
+    private string _status = string.Empty;
+
+    private void CheckConnection() => _status = "Локальный сервер отвечает.";
+}

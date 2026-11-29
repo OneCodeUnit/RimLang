@@ -1,0 +1,13 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "RimLang: build",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["build", "RimLang.slnx", "--nologo"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}

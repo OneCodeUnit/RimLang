@@ -1,0 +1,15 @@
+@page "/launch"
+@attribute [AllowAnonymous]
+
+<PageTitle>Вход в RimLang</PageTitle>
+
+<main class="launch-card">
+    <h1>Вход в RimLang</h1>
+    <p id="launch-status" role="status">Откройте RimLang из приложения или терминала.</p>
+    <form id="launch-form" method="post" action="/session" hidden>
+        <AntiforgeryToken />
+        <input type="hidden" name="ticket" />
+    </form>
+</main>
+
+<script src="@Assets["launch.js"]" defer></script>

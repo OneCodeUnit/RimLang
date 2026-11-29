@@ -12,4 +12,10 @@ dotnet build RimLang.slnx --configuration Release --no-restore
 dotnet test RimLang.slnx --configuration Release --no-build
 ```
 
-[Исходники и лицензии](docs/source-imports.md) · [План миграции](docs/migration-plan.md)
+## Запуск
+
+```sh
+dotnet run --project src/RimLang.Web
+```
+
+[Запуск из VS Code и в трее Windows](docs/local-host.md) · [План миграции](docs/migration-plan.md)

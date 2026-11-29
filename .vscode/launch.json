@@ -1,0 +1,32 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "RimLang Web",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "RimLang: build",
+            "program": "${workspaceFolder}/src/RimLang.Web/bin/Debug/net11.0/RimLang.Web.dll",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "RimLang Web без автооткрытия",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "RimLang: build",
+            "program": "${workspaceFolder}/src/RimLang.Web/bin/Debug/net11.0/RimLang.Web.dll",
+            "args": ["--no-browser"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "RimLang в трее (Windows)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "RimLang: build",
+            "program": "${workspaceFolder}/src/RimLang.Windows/bin/Debug/net11.0/RimLang.Windows.exe",
+            "cwd": "${workspaceFolder}"
+        }
+    ]
+}
