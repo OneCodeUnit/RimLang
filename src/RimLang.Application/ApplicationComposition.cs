@@ -38,6 +38,9 @@ public sealed class ApplicationComposition : IDisposable
     public LanguageUpdateWorkflow CreateLanguageUpdateWorkflow() =>
         new(new LanguageUpdater(_gitHub));
 
+    public GameUpdateWorkspace CreateGameUpdateWorkspace() =>
+        new(GameTextSettingsPath, new GitHubTranslationSource(_gitHubClient));
+
     public void Dispose()
     {
         _morpherClient.Dispose();

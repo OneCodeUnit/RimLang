@@ -1,0 +1,147 @@
+@using RimLang.UpdateGameText
+@using RimLang.UpdateGameText.Logic
+@inject GameUpdateWorkspace Workspace
+
+@{
+    GameUpdateSnapshot state = State;
+    bool update = state.Status == GameUpdateStatus.UpdateAvailable;
+    bool delete = state.Status == GameUpdateStatus.DeletePending;
+    bool reset = state.Status == GameUpdateStatus.ResetPending;
+    bool pending = update || delete || reset;
+    bool canRun = Enabled && !Dirty && !pending && state.Options.GamePath.Length > 0;
+}
+
+<div class="tool-heading">
+    <h1>Перевод игры</h1>
+</div>
+
+<MudPaper Class="tool-panel game-update-settings" Outlined="true" Elevation="0">
+    <h2 class="panel-heading">Настройки обновления</h2>
+    <div class="folder-field">
+        <label class="field-label" for="game-path">Папка RimWorld</label>
+        <div class="path-controls">
+            <input class="input" id="game-path" value="@_draft.GamePath" readonly placeholder="Папка с каталогом Data" />
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!Enabled)"
+                       OnClick="ChooseFolderAsync">Выбрать папку игры</MudButton>
+        </div>
+    </div>
+    <div class="folder-fields">
+        <div class="folder-field">
+            <label class="field-label" for="game-repository">Репозиторий GitHub</label>
+            <input class="input" id="game-repository" disabled="@(!Enabled)" placeholder="владелец/репозиторий"
+                   @bind:get="_draft.Repository" @bind:set="value => _draft = _draft with { Repository = value ?? string.Empty }" @bind:event="oninput" />
+        </div>
+        <div class="language-field">
+            <label class="field-label" for="game-language">Имя папки языка</label>
+            <input class="input" id="game-language" disabled="@(!Enabled)"
+                   @bind:get="_draft.Language" @bind:set="value => _draft = _draft with { Language = value ?? string.Empty }" @bind:event="oninput" />
+        </div>
+    </div>
+    <label class="tool-option">
+        <input type="checkbox" checked="@_draft.DryRun" disabled="@(!Enabled)"
+               @onchange="args => _draft = _draft with { DryRun = args.Value is true }" />
+        Пробный запуск (dry-run)
+    </label>
+    @if (Dirty)
+    {
+        <div class="tool-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!Enabled || _saved != state.Options)"
+                       OnClick="() => SaveAsync(state.Version)">Сохранить настройки</MudButton>
+            <MudButton OnClick="DiscardDraft">Отменить изменения настроек</MudButton>
+        </div>
+        @if (_saved != state.Options)
+        {
+            <p class="feedback" role="status">Настройки изменились в другой вкладке. Отмените правки и повторите ввод.</p>
+        }
+    }
+</MudPaper>
+
+<MudPaper Class="result-panel game-update-status" Outlined="true" Elevation="0">
+    <p>Установленная ревизия <code>@(state.InstalledRevision == GameTextSettings.InitialSha ? "—" : state.InstalledRevision)</code></p>
+    @if (state.CheckedRevision is { } revision)
+    {
+        <p>Ревизия на GitHub <code>@revision</code></p>
+    }
+    <div class="tool-actions">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!canRun)"
+                   OnClick="() => ActAsync(state.Version, Workspace.Check)">Проверить версию</MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!canRun || state.Options.DryRun)"
+                   OnClick="() => ActAsync(state.Version, Workspace.PreviewDelete)">Удалить перевод</MudButton>
+        <MudButton Disabled="@(!Enabled || Dirty || pending)"
+                   OnClick="() => ActAsync(state.Version, Workspace.PreviewReset)">Сбросить настройки</MudButton>
+    </div>
+    @if (state.Message is { } message)
+    {
+        <p class="@(state.Status == GameUpdateStatus.Failed ? "feedback error" : "feedback")"
+           role="@(state.Status == GameUpdateStatus.Failed ? "alert" : "status")">@message</p>
+    }
+    @if (state.Modules.Count > 0)
+    {
+        <ul aria-label="Модули игры">
+            @foreach (string module in state.Modules)
+            {
+                <li>@module</li>
+            }
+        </ul>
+    }
+    @if (state.IsRunning)
+    {
+        <progress aria-label="Ход обновления"></progress>
+    }
+    @if (pending)
+    {
+        <div class="tool-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!Enabled || Dirty)"
+                       OnClick="() => ActAsync(state.Version, update ? Workspace.Install : delete ? Workspace.Delete : Workspace.Reset)">
+                @(update ? state.Options.DryRun ? "Запустить dry-run" : "Установить перевод" : delete ? "Подтвердить удаление" : "Подтвердить сброс")
+            </MudButton>
+            <MudButton Disabled="@(!Enabled)" OnClick="() => ActAsync(state.Version, Workspace.Decline)">Отмена</MudButton>
+        </div>
+    }
+    @if (_notice is { } notice)
+    {
+        <p class="feedback" role="status">@notice</p>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public GameUpdateSnapshot State { get; set; } = null!;
+    [Parameter] public bool Enabled { get; set; }
+    [Parameter, EditorRequired] public Func<string, Task<string?>> PickGamePath { get; set; } = null!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private GameUpdateOptions _draft = null!;
+    private GameUpdateOptions _saved = null!;
+    private string? _notice;
+    private bool Dirty => _draft != _saved;
+
+    protected override void OnParametersSet()
+    {
+        if (!Dirty)
+            DiscardDraft();
+    }
+
+    private void DiscardDraft() => _draft = _saved = State.Options;
+
+    private async Task ChooseFolderAsync()
+    {
+        if (await PickGamePath(_draft.GamePath) is { } path)
+            _draft = _draft with { GamePath = path };
+    }
+
+    private async Task SaveAsync(long version)
+    {
+        _notice = null;
+        if (_saved != State.Options || !Workspace.SaveOptions(version, _draft))
+            _notice = "Окно обновления изменилось. Повторите действие.";
+        else if (Workspace.Snapshot.Status != GameUpdateStatus.Failed)
+            _draft = _saved = Workspace.Snapshot.Options;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ActAsync(long version, Func<long, bool> action)
+    {
+        _notice = action(version) ? null : "Окно обновления изменилось. Повторите действие.";
+        await OnChanged.InvokeAsync();
+    }
+}

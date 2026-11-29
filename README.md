@@ -18,4 +18,4 @@ dotnet test RimLang.slnx --configuration Release --no-build
 dotnet run --project src/RimLang.Web
 ```
 
-[Запуск из VS Code и в трее Windows](docs/local-host.md) · [План миграции](docs/migration-plan.md)
+[Запуск из VS Code и в трее Windows](docs/local-host.md) · [Перевод игры](docs/game-update.md) · [План миграции](docs/migration-plan.md)

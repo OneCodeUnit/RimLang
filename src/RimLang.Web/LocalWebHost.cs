@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 using MudBlazor.Services;
 using RimLang.Application;
 using RimLang.ModKit.Logic;
+using RimLang.UpdateGameText.Logic;
 using RimLang.Web.Components;
 
 namespace RimLang.Web;
@@ -59,6 +60,7 @@ public sealed class LocalWebHost : IAsyncDisposable
         });
 
         builder.Services.AddSingleton(_ => new ApplicationComposition());
+        builder.Services.AddSingleton(services => services.GetRequiredService<ApplicationComposition>().CreateGameUpdateWorkspace());
         builder.Services.AddSingleton(services =>
         {
             var composition = services.GetRequiredService<ApplicationComposition>();

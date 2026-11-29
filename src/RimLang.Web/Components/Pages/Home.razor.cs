@@ -2,12 +2,14 @@ using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using RimLang.Application.Files;
 using RimLang.ModKit.Logic;
+using RimLang.UpdateGameText.Logic;
 
 namespace RimLang.Web.Components.Pages;
 
 public partial class Home : IAsyncDisposable
 {
     [Inject] private ModKitWorkspace Workspace { get; set; } = null!;
+    [Inject] private GameUpdateWorkspace GameUpdate { get; set; } = null!;
     [Inject] private IDialogService Dialogs { get; set; } = null!;
     [Inject] private LocalApplicationExit ApplicationExit { get; set; } = null!;
 
@@ -23,17 +25,25 @@ public partial class Home : IAsyncDisposable
 
     private readonly CancellationTokenSource _refreshCancellation = new();
     private ModKitSnapshot _snapshot = null!;
+    private GameUpdateSnapshot _gameSnapshot = null!;
+    private const string GameUpdateId = "game-update";
+    private bool _showGameUpdate;
     private string? _message;
     private bool _dialogOpen;
     private Task? _refreshTask;
 
-    private bool CanSelect => RendererInfo.IsInteractive && !_snapshot.IsRunning && !_snapshot.IsExiting;
+    private bool CanNavigate => RendererInfo.IsInteractive && !_snapshot.IsExiting && !_dialogOpen;
+    private bool CanSelect => RendererInfo.IsInteractive && !_snapshot.IsRunning && !_snapshot.IsExiting && !_gameSnapshot.IsRunning;
     private bool CanStart => CanSelect && _snapshot.Language.Length > 0 && !_dialogOpen;
     private bool CanSave => CanSelect && !_dialogOpen;
 
     protected override void OnInitialized() => RefreshSnapshot();
 
-    private void RefreshSnapshot() => _snapshot = Workspace.Snapshot;
+    private void RefreshSnapshot()
+    {
+        _snapshot = Workspace.Snapshot;
+        _gameSnapshot = GameUpdate.Snapshot;
+    }
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -48,11 +58,11 @@ public partial class Home : IAsyncDisposable
         {
             while (await timer.WaitForNextTickAsync(cancellationToken))
             {
-                if (!ReferenceEquals(_snapshot, Workspace.Snapshot))
+                if (!ReferenceEquals(_snapshot, Workspace.Snapshot) || !ReferenceEquals(_gameSnapshot, GameUpdate.Snapshot))
                 {
                     await InvokeAsync(() =>
                     {
-                        _snapshot = Workspace.Snapshot;
+                        RefreshSnapshot();
                         StateHasChanged();
                     });
                 }
@@ -90,9 +100,21 @@ public partial class Home : IAsyncDisposable
 
     private void ChooseTool(string toolId)
     {
+        if (toolId == GameUpdateId)
+        {
+            _showGameUpdate = true;
+            return;
+        }
+
+        _showGameUpdate = false;
+        if (toolId == _snapshot.ToolId)
+            return;
         _message = Workspace.SelectTool(toolId, _snapshot.Version) ? null : "Рабочая область изменилась.";
         _snapshot = Workspace.Snapshot;
     }
+
+    private async Task<string?> SelectGamePathAsync(string initialDirectory) =>
+        (await PickPathAsync("Выбор папки RimWorld", PathPickerMode.Directory, initialDirectory))?.FullPath;
 
     private void SelectMobileTool(ChangeEventArgs args)
     {

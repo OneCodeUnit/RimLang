@@ -368,6 +368,8 @@ body {
 .rimlang-app .feedback li { overflow-wrap: anywhere; margin-block: .3rem; }
 
 .tool-option { display: block; margin-top: 1rem; }
+.game-update-settings .folder-fields { margin-top: 1rem; }
+.game-update-status { overflow-wrap: anywhere; }
 .def-types, .quota-confirmation {
     margin-top: 1rem;
     padding: .85rem;
