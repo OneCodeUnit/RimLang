@@ -1,0 +1,25 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <VWE_Bullet_BattleRifle.label>пуля боевой винтовки</VWE_Bullet_BattleRifle.label>
+
+  <VWE_Gun_BattleRifle.label>боевая винтовка</VWE_Gun_BattleRifle.label>
+  <VWE_Gun_BattleRifle.tools.0.label>приклад</VWE_Gun_BattleRifle.tools.0.label>
+  <VWE_Gun_BattleRifle.tools.1.label>ствол</VWE_Gun_BattleRifle.tools.1.label>
+  <VWE_Gun_BattleRifle.verbs.Verb_Shoot.label>боевая винтовка</VWE_Gun_BattleRifle.verbs.Verb_Shoot.label>
+
+
+  <VWE_Bullet_Carbine.label>пуля карабина</VWE_Bullet_Carbine.label>
+
+  <VWE_Gun_Carbine.label>карабин</VWE_Gun_Carbine.label>
+  <VWE_Gun_Carbine.tools.0.label>приклад</VWE_Gun_Carbine.tools.0.label>
+  <VWE_Gun_Carbine.tools.1.label>ствол</VWE_Gun_Carbine.tools.1.label>
+  <VWE_Gun_Carbine.verbs.Verb_Shoot.label>карабин</VWE_Gun_Carbine.verbs.Verb_Shoot.label>
+
+
+  <Bullet_MarksmanRifle.label>пуля марксманской винтовки</Bullet_MarksmanRifle.label>
+
+  <VWE_Gun_MarksmanRifle.label>марксманская винтовка</VWE_Gun_MarksmanRifle.label>
+  <VWE_Gun_MarksmanRifle.tools.0.label>приклад</VWE_Gun_MarksmanRifle.tools.0.label>
+  <VWE_Gun_MarksmanRifle.tools.1.label>ствол</VWE_Gun_MarksmanRifle.tools.1.label>
+  <VWE_Gun_MarksmanRifle.verbs.Verb_Shoot.label>марксманская винтовка</VWE_Gun_MarksmanRifle.verbs.Verb_Shoot.label>
+</LanguageData>

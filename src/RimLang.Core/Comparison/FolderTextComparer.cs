@@ -1,0 +1,141 @@
+using RimLang.Core.Localization.Models;
+using RimLang.Core.ModFiles;
+using System.Xml;
+
+namespace RimLang.Core.Comparison;
+
+/// <summary>
+/// Запись файла для сравнения. Совпадает, если одинаковы ключ, перевод и комментарий EN.
+/// Комментарий хранится сжатым (<see cref="CommentText.Normalize"/>).
+/// </summary>
+public sealed record TextEntry(string Key, string Value, string? Comment);
+
+/// <summary>Итог сравнения пары файлов с одинаковым путём.</summary>
+public enum FilePairState
+{
+    /// <summary>Все записи совпадают.</summary>
+    Same,
+
+    /// <summary>Есть записи только в одной из папок.</summary>
+    Different,
+
+    /// <summary>Файл есть только в старой папке.</summary>
+    OnlyOld,
+
+    /// <summary>Файл есть только в новой папке.</summary>
+    OnlyNew,
+
+    /// <summary>Один из файлов не читается.</summary>
+    Failed
+}
+
+/// <summary>
+/// Сравнение файла из старой папки с файлом по тому же пути из новой.
+/// </summary>
+/// <param name="RelativePath">Путь внутри папки языка, например «DefInjected\DamageDef\Damages.xml».</param>
+/// <param name="State">Итог.</param>
+/// <param name="CommonCount">Сколько записей совпадает.</param>
+/// <param name="OnlyOld">Записи, которых нет в новой папке.</param>
+/// <param name="OnlyNew">Записи, которых нет в старой папке.</param>
+/// <param name="Error">Почему файл не прочитан (для <see cref="FilePairState.Failed"/>).</param>
+public sealed record FilePairComparison(
+    string RelativePath,
+    FilePairState State,
+    int CommonCount,
+    IReadOnlyList<TextEntry> OnlyOld,
+    IReadOnlyList<TextEntry> OnlyNew,
+    string? Error = null);
+
+/// <summary>
+/// Сравнивает файлы с одинаковым путём в двух папках версий мода (например, 1.5 и 1.6):
+/// какие совпадают полностью, а в каких есть записи только в одной из папок.
+/// </summary>
+public static class FolderTextComparer
+{
+    /// <summary>
+    /// Сравнивает файлы. Пары находятся по пути внутри папки языка, без учёта регистра.
+    /// Порядок: по пути.
+    /// </summary>
+    public static IReadOnlyList<FilePairComparison> Compare(
+        IReadOnlyList<TranslationFileInfo> oldFiles,
+        IReadOnlyList<TranslationFileInfo> newFiles)
+    {
+        Dictionary<string, TranslationFileInfo> oldByPath = ByPath(oldFiles);
+        Dictionary<string, TranslationFileInfo> newByPath = ByPath(newFiles);
+
+        return oldByPath.Keys
+            .Union(newByPath.Keys, StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .Select(path => ComparePair(
+                path, oldByPath.GetValueOrDefault(path)?.FullPath, newByPath.GetValueOrDefault(path)?.FullPath))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Сравнивает два файла. Если одного нет (<c>null</c>), файл помечается как есть только в одной папке.
+    /// </summary>
+    public static FilePairComparison ComparePair(string relativePath, string? oldFile, string? newFile)
+    {
+        if (oldFile is null)
+            return new FilePairComparison(relativePath, FilePairState.OnlyNew, 0, [], []);
+        if (newFile is null)
+            return new FilePairComparison(relativePath, FilePairState.OnlyOld, 0, [], []);
+
+        List<TextEntry> oldEntries;
+        List<TextEntry> newEntries;
+        try
+        {
+            oldEntries = ReadEntries(oldFile);
+            newEntries = ReadEntries(newFile);
+        }
+        catch (Exception exception) when (exception is XmlException or InvalidDataException or IOException)
+        {
+            return new FilePairComparison(relativePath, FilePairState.Failed, 0, [], [], exception.Message);
+        }
+
+        // Сравнение как мультимножеств: повтор записи в одном файле должен найти пару в другом.
+        var remaining = new Dictionary<TextEntry, int>();
+        foreach (TextEntry entry in newEntries)
+            remaining[entry] = remaining.GetValueOrDefault(entry) + 1;
+
+        var onlyOld = new List<TextEntry>();
+        int common = 0;
+        foreach (TextEntry entry in oldEntries)
+        {
+            if (remaining.GetValueOrDefault(entry) > 0)
+            {
+                remaining[entry]--;
+                common++;
+            }
+            else
+            {
+                onlyOld.Add(entry);
+            }
+        }
+
+        var onlyNew = new List<TextEntry>();
+        foreach (TextEntry entry in newEntries)
+        {
+            if (remaining.GetValueOrDefault(entry) > 0)
+            {
+                remaining[entry]--;
+                onlyNew.Add(entry);
+            }
+        }
+
+        FilePairState state = onlyOld.Count == 0 && onlyNew.Count == 0 ? FilePairState.Same : FilePairState.Different;
+        return new FilePairComparison(relativePath, state, common, onlyOld, onlyNew);
+    }
+
+    private static List<TextEntry> ReadEntries(string filePath) => TranslationFileReader.Read(filePath).Entries
+        .Select(entry => new TextEntry(entry.Key, entry.Value, CommentText.Normalize(entry.Comment)))
+        .ToList();
+
+    private static Dictionary<string, TranslationFileInfo> ByPath(IEnumerable<TranslationFileInfo> files)
+    {
+        var result = new Dictionary<string, TranslationFileInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (TranslationFileInfo file in files)
+            result.TryAdd(file.RelativePath, file);
+        return result;
+    }
+}
