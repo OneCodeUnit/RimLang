@@ -2,8 +2,12 @@
   <Folder Name="/src/">
     <Project Path="src/RimLang.Application/RimLang.Application.csproj" />
     <Project Path="src/RimLang.Core/RimLang.Core.csproj" />
+    <Project Path="src/RimLang.PluginSdk/RimLang.PluginSdk.csproj" />
     <Project Path="src/RimLang.Web/RimLang.Web.csproj" />
     <Project Path="src/RimLang.Windows/RimLang.Windows.csproj" />
+  </Folder>
+  <Folder Name="/examples/">
+    <Project Path="examples/RimLang.XmlOverview/RimLang.XmlOverview.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/RimLang.Baseline.Tests/RimLang.Baseline.Tests.csproj" />

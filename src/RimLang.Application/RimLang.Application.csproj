@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../RimLang.Core/RimLang.Core.csproj" />
+    <ProjectReference Include="../RimLang.PluginSdk/RimLang.PluginSdk.csproj" />
     <InternalsVisibleTo Include="RimLang.Baseline.Tests" />
     <InternalsVisibleTo Include="RimLang.UpdateGameText.Tests" />
   </ItemGroup>

@@ -1,7 +1,7 @@
 @page "/"
 @rendermode InteractiveServer
 
-<PageTitle>@(_showGameUpdate ? "Перевод игры" : ToolCatalog.FindOrDefault(_snapshot.ToolId).Title) · RimLang</PageTitle>
+<PageTitle>@(_sectionId switch { GameUpdateId => "Перевод игры", PluginsId => "Расширения", _ => ToolCatalog.FindOrDefault(_snapshot.ToolId).Title }) · RimLang</PageTitle>
 
 <div class="rimlang-app" data-theme="@(_snapshot.DarkTheme ? "dark" : "light")">
     <MudThemeProvider Theme="Theme" IsDarkMode="_snapshot.DarkTheme" />
@@ -19,8 +19,8 @@
     <div class="modkit-layout">
         <div class="mobile-navigation">
             <label for="mobile-tool" class="field-label">Инструмент</label>
-            <select id="mobile-tool" class="input" value="@(_showGameUpdate ? GameUpdateId : _snapshot.ToolId)"
-                    disabled="@(!CanNavigate || (!_showGameUpdate && _snapshot.IsRunning))" @onchange="SelectMobileTool">
+            <select id="mobile-tool" class="input" value="@(_sectionId ?? _snapshot.ToolId)"
+                    disabled="@(!CanNavigate || (_sectionId is null && _snapshot.IsRunning))" @onchange="SelectMobileTool">
                 @foreach (var group in ToolCatalog.All.GroupBy(tool => tool.Group))
                 {
                     <optgroup label="@group.Key">
@@ -31,6 +31,7 @@
                     </optgroup>
                 }
                 <option value="@GameUpdateId">Перевод игры</option>
+                <option value="@PluginsId">Расширения</option>
             </select>
         </div>
         <nav class="tool-navigation" aria-label="Инструменты RimLang">
@@ -41,7 +42,7 @@
                     @foreach (ToolInfo tool in group)
                     {
                         <li>
-                            <button type="button" aria-current="@(!_showGameUpdate && tool.Id == _snapshot.ToolId ? "page" : null)"
+                            <button type="button" aria-current="@(_sectionId is null && tool.Id == _snapshot.ToolId ? "page" : null)"
                                     disabled="@(!CanNavigate || (_snapshot.IsRunning && tool.Id != _snapshot.ToolId))"
                                     @onclick="() => ChooseTool(tool.Id)">@tool.Title</button>
                         </li>
@@ -50,16 +51,25 @@
             }
             <ul>
                 <li>
-                    <button type="button" aria-current="@(_showGameUpdate ? "page" : null)" disabled="@(!CanNavigate)"
+                    <button type="button" aria-current="@(_sectionId == GameUpdateId ? "page" : null)" disabled="@(!CanNavigate)"
                             @onclick="() => ChooseTool(GameUpdateId)">Перевод игры</button>
+                </li>
+                <li>
+                    <button type="button" aria-current="@(_sectionId == PluginsId ? "page" : null)" disabled="@(!CanNavigate)"
+                            @onclick="() => ChooseTool(PluginsId)">Расширения</button>
                 </li>
             </ul>
         </nav>
         <main class="workspace">
-            @if (_showGameUpdate)
+            @if (_sectionId == GameUpdateId)
             {
                 <GameUpdatePanel State="_gameSnapshot" Enabled="@(CanSelect && !_dialogOpen)"
                                  PickGamePath="SelectGamePathAsync" OnChanged="RefreshSnapshot" />
+            }
+            else if (_sectionId == PluginsId)
+            {
+                <PluginPanel State="_snapshot" Enabled="@(CanSelect && !_dialogOpen)"
+                             PickPath="SelectPluginPathAsync" OnChanged="RefreshSnapshot" />
             }
             else
             {

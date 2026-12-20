@@ -28,4 +28,4 @@ dotnet test tests/RimLang.Browser.Tests/RimLang.Browser.Tests.csproj --configura
 dotnet run --project src/RimLang.Web
 ```
 
-[Windows-поставка, запуск и VS Code](docs/local-host.md) · [Перенос настроек из WinForms](docs/settings.md) · [Перевод игры](docs/game-update.md) · [План миграции](docs/migration-plan.md)
+[Windows-поставка, запуск и VS Code](docs/local-host.md) · [Перенос настроек из WinForms](docs/settings.md) · [Перевод игры](docs/game-update.md) · [SDK внешних операций](docs/plugins.md) · [План миграции](docs/migration-plan.md)

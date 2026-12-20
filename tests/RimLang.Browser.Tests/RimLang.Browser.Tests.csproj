@@ -11,6 +11,9 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <ProjectReference Include="../../src/RimLang.Web/RimLang.Web.csproj" />
+    <ProjectReference Include="../../examples/RimLang.XmlOverview/RimLang.XmlOverview.csproj" ReferenceOutputAssembly="false" />
+    <None Include="../../examples/RimLang.XmlOverview/bin/$(Configuration)/$(TargetFramework)/RimLang.XmlOverview.dll;../../examples/RimLang.XmlOverview/bin/$(Configuration)/$(TargetFramework)/RimLang.XmlOverview.deps.json;../../examples/RimLang.XmlOverview/bin/$(Configuration)/$(TargetFramework)/plugin.json"
+          Link="Fixtures/XmlOverview/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../RimLang.Baseline.Tests/Fixtures/Encoding/*.xml" Link="Fixtures/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />

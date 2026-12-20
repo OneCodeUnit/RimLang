@@ -1,4 +1,5 @@
 using RimLang.Application.Files;
+using RimLang.Application.Plugins;
 using RimLang.Core.Common;
 using RimLang.Core.ModFiles;
 using RimLang.Core.Processing;
@@ -25,6 +26,7 @@ public sealed record ModKitSnapshot
     public CommentComparisonInput Comments { get; init; } = new();
     public TextComparisonInput SameText { get; init; } = new();
     public DeclensionInput Declension { get; init; } = new();
+    public PluginOperationsSnapshot PluginOperations { get; init; } = new();
     public ModKitProgress? Progress { get; init; }
     public bool IsExiting { get; init; }
     public string? Warning { get; init; }
@@ -36,13 +38,14 @@ public sealed record ModKitSnapshot
 public delegate FileResult ProcessEncodingFile(EncodingFixer fixer, string path, Action<string> validate);
 
 /// <summary>Одна рабочая область и одна выполняемая операция на процесс.</summary>
-public sealed partial class ModKitWorkspace
+public sealed partial class ModKitWorkspace : IDisposable
 {
     private readonly object _sync = new();
     private readonly string _settingsFile;
     private readonly ModKitSettings _settings;
     private readonly ProcessEncodingFile _processEncoding;
     private readonly IMorpherService? _morpher;
+    private readonly PluginCatalog _plugins;
     private volatile ModKitSnapshot _snapshot;
     private CancellationTokenSource? _cancellation;
     private Task? _job;
@@ -52,12 +55,14 @@ public sealed partial class ModKitWorkspace
         _settingsFile = settingsFile;
         _processEncoding = processEncoding ?? ((fixer, path, validate) => fixer.Process(path, validate));
         _morpher = morpher;
+        _plugins = new PluginCatalog(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsFile))!, "plugins"));
         _settings = ModKitSettings.Load(settingsFile);
         _snapshot = new ModKitSnapshot
         {
             ToolId = ToolCatalog.FindOrDefault(_settings.LastToolId).Id,
             ReportFolder = _settings.ReportFolder ?? string.Empty,
-            DarkTheme = _settings.DarkTheme
+            DarkTheme = _settings.DarkTheme,
+            PluginOperations = ReadPluginState(new PluginOperationsSnapshot())
         };
 
         if (!string.IsNullOrWhiteSpace(_settings.ModFolder))
@@ -74,6 +79,8 @@ public sealed partial class ModKitWorkspace
     }
 
     public ModKitSnapshot Snapshot => _snapshot;
+
+    public void Dispose() => _plugins.Dispose();
 
     public string? SelectModFolder(string path, long version)
     {

@@ -1,0 +1,206 @@
+@using RimLang.Application.Plugins
+@using RimLang.PluginSdk
+@inject ModKitWorkspace Workspace
+
+@{
+    long version = State.Version;
+    PluginOperationsSnapshot plugins = State.PluginOperations;
+    OperationInfo? operation = plugins.Operations.FirstOrDefault(item => item.Id == _selected);
+}
+
+<div class="tool-heading"><h1>Расширения</h1></div>
+
+<MudPaper Class="tool-panel" Outlined="true" Elevation="0">
+    <h2 class="panel-heading">Установленные модули</h2>
+    <label class="field-label" for="plugins-directory">Папка модулей</label>
+    <input id="plugins-directory" class="input" value="@plugins.Directory" readonly />
+    <div class="tool-actions">
+        <MudButton Disabled="@(!Enabled)" OnClick="() => ActAsync(() => Workspace.RefreshPlugins(version))">Обновить список</MudButton>
+    </div>
+    @if (plugins.Plugins.Count > 0)
+    {
+        <p>Включайте только модули, которым доверяете. Они выполняются с правами RimLang.</p>
+        <ul aria-label="Установленные модули">
+            @foreach (PluginInfo plugin in plugins.Plugins)
+            {
+                <li @key="plugin.Folder">
+                    <p><strong>@plugin.Name</strong> @plugin.Version</p>
+                    @if (plugin.Error is { } error)
+                    {
+                        <p class="feedback error" role="alert">@error</p>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!Enabled)"
+                                   OnClick="() => ActAsync(() => Workspace.SetPluginEnabled(version, plugin.Folder, !plugin.Enabled))">
+                            @(plugin.Enabled ? $"Отключить {plugin.Name}" : $"Включить {plugin.Name}")
+                        </MudButton>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    else if (plugins.Scanned && plugins.Error is null)
+    {
+        <p class="feedback">Установленных внешних модулей нет.</p>
+    }
+    @if (plugins.Error is { } catalogError)
+    {
+        <p class="feedback error" role="alert">@catalogError</p>
+    }
+</MudPaper>
+
+<MudPaper Class="tool-panel" Outlined="true" Elevation="0">
+    <label class="field-label" for="plugin-operation">Операция</label>
+    <select id="plugin-operation" class="input" value="@_selected" disabled="@(!Enabled)" @onchange="SelectOperation">
+        @foreach (OperationInfo item in plugins.Operations)
+        {
+            <option value="@item.Id">@item.Description.Title</option>
+        }
+    </select>
+
+    @if (operation is not null)
+    {
+        @foreach (OperationField field in operation.Description.Fields)
+        {
+            string inputId = $"operation-{field.Id}";
+            string value = _values[field.Id];
+            <div class="tool-option" @key="field.Id">
+                @if (field.Type == OperationFieldType.Boolean)
+                {
+                    <label for="@inputId">
+                        <input id="@inputId" type="checkbox" checked="@bool.Parse(value)" disabled="@(!Enabled)"
+                               @onchange="args => _values[field.Id] = (args.Value is true).ToString()" />
+                        @field.Label
+                    </label>
+                }
+                else
+                {
+                    <label class="field-label" for="@inputId">@field.Label</label>
+                    @if (field.Type is OperationFieldType.File or OperationFieldType.Directory)
+                    {
+                        <div class="path-controls">
+                            <input id="@inputId" class="input" value="@value" readonly />
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!Enabled)"
+                                       OnClick="() => ChoosePathAsync(field)">Выбрать</MudButton>
+                            @if (!field.Required && value.Length > 0)
+                            {
+                                <MudButton Disabled="@(!Enabled)" OnClick="() => _values[field.Id] = string.Empty">Очистить</MudButton>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <input id="@inputId" class="input" value="@value" disabled="@(!Enabled)"
+                               @oninput="args => _values[field.Id] = args.Value?.ToString() ?? string.Empty" />
+                    }
+                }
+            </div>
+        }
+        <div class="tool-actions">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!Enabled)"
+                       OnClick="() => ActAsync(() => Workspace.TryRunPluginOperation(version, operation.Id, _values))">Выполнить операцию</MudButton>
+        </div>
+    }
+    @if (_notice is { } notice)
+    {
+        <p class="feedback" role="status">@notice</p>
+    }
+</MudPaper>
+
+@if (plugins.Run is { } run && run.OperationId == _selected)
+{
+    <MudPaper Class="result-panel" Outlined="true" Elevation="0">
+        @if (run.Running && State.Progress is { } progress)
+        {
+            <p role="status">@(progress.StopRequested ? "Остановка…" : progress.Label)</p>
+            @if (progress.Total > 0)
+            {
+                <progress aria-label="Ход операции" value="@progress.Processed" max="@progress.Total"></progress>
+            }
+            else
+            {
+                <progress aria-label="Ход операции"></progress>
+            }
+            <MudButton Disabled="@(progress.StopRequested || State.IsExiting)"
+                       OnClick="() => StopAsync(version)">Остановить</MudButton>
+        }
+        @if (run.Cancelled)
+        {
+            <p role="status">Операция остановлена.</p>
+        }
+        @if (run.Error is { } runError)
+        {
+            <p class="feedback error" role="alert">@runError</p>
+        }
+        @if (run.Result is { } result)
+        {
+            <p role="status">@result.Summary</p>
+            <div class="result-table">
+                <table>
+                    <thead><tr><th>Название</th><th>Результат</th><th>Подробности</th></tr></thead>
+                    <tbody>
+                        @foreach (OperationRow row in result.Rows)
+                        {
+                            <tr><td>@row.Name</td><td>@row.Status</td><td>@row.Message</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter, EditorRequired] public ModKitSnapshot State { get; set; } = null!;
+    [Parameter] public bool Enabled { get; set; }
+    [Parameter, EditorRequired] public Func<string, PathPickerMode, string, Task<string?>> PickPath { get; set; } = null!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string? _selected;
+    private OperationDescription? _description;
+    private string? _notice;
+    private Dictionary<string, string> _values = new(StringComparer.Ordinal);
+
+    protected override void OnParametersSet()
+    {
+        OperationInfo? operation = State.PluginOperations.Operations.FirstOrDefault(item => item.Id == _selected)
+            ?? State.PluginOperations.Operations.FirstOrDefault();
+        if (!ReferenceEquals(operation?.Description, _description))
+            SetOperation(operation);
+    }
+
+    private void SelectOperation(ChangeEventArgs args) =>
+        SetOperation(State.PluginOperations.Operations.FirstOrDefault(item => item.Id == args.Value as string));
+
+    private void SetOperation(OperationInfo? operation)
+    {
+        _selected = operation?.Id;
+        _description = operation?.Description;
+        _values = operation?.Description.Fields.ToDictionary(field => field.Id, field => field.DefaultValue, StringComparer.Ordinal)
+            ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        _notice = null;
+    }
+
+    private async Task ChoosePathAsync(OperationField field)
+    {
+        string? selected = _selected;
+        string current = _values[field.Id];
+        bool file = field.Type == OperationFieldType.File;
+        if (await PickPath(field.Label, file ? PathPickerMode.OpenFile : PathPickerMode.Directory,
+                file ? Path.GetDirectoryName(current) ?? string.Empty : current) is { } path && selected == _selected)
+            _values[field.Id] = path;
+    }
+
+    private async Task ActAsync(Func<bool> change)
+    {
+        _notice = change() ? null : "Рабочая область изменилась. Повторите действие.";
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task StopAsync(long version)
+    {
+        Workspace.Stop(version);
+        await OnChanged.InvokeAsync();
+    }
+}
