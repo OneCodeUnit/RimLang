@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.*" />
     <PackageReference Include="Microsoft.Playwright" Version="1.*" />
+    <PackageReference Include="Selenium.WebDriver" Version="4.*" />
     <PackageReference Include="xunit" Version="2.*" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.*" />
     <ProjectReference Include="../../src/RimLang.Web/RimLang.Web.csproj" />

@@ -55,11 +55,7 @@ public class EncodingBrowserTests
             try
             {
                 using IPlaywright playwright = await Playwright.CreateAsync();
-                await using IBrowser browser = await playwright.Chromium.LaunchAsync(new()
-                {
-                    Channel = Environment.GetEnvironmentVariable("RIMLANG_CHROMIUM_CHANNEL"),
-                    Args = ["--disable-background-networking", "--no-proxy-server"]
-                });
+                await using IBrowser browser = await TestBrowser.LaunchAsync(playwright);
                 await using IBrowserContext context = await browser.NewContextAsync(new()
                 {
                     Locale = "ru-RU",
@@ -85,10 +81,10 @@ public class EncodingBrowserTests
                 await Button(page, "Выбрать папку").ClickAsync();
                 ILocator dialog = page.GetByRole(AriaRole.Dialog);
                 ILocator input = dialog.GetByLabel("Абсолютный путь");
-                await input.FillAsync("относительный путь");
+                await TestBrowser.FillAsync(input, "относительный путь");
                 await Button(dialog, "Перейти").ClickAsync();
                 await Expect(dialog.GetByRole(AriaRole.Alert)).ToContainTextAsync("абсолютный путь");
-                await input.FillAsync(root);
+                await TestBrowser.FillAsync(input, root);
                 await Button(dialog, "Перейти").ClickAsync();
                 await Button(dialog, "Папка Мод с переводом").ClickAsync();
                 await Expect(input).ToHaveValueAsync(mod);
@@ -141,7 +137,7 @@ public class EncodingBrowserTests
                 ILocator report = page.GetByRole(AriaRole.Dialog);
                 await Button(report, "Вверх").ClickAsync();
                 await Expect(report.GetByLabel("Абсолютный путь")).ToHaveValueAsync(root);
-                await report.GetByLabel("Имя файла").FillAsync("Итог.txt");
+                await TestBrowser.FillAsync(report.GetByLabel("Имя файла"), "Итог.txt");
                 await Button(report, "Сохранить").ClickAsync();
                 await Expect(page.GetByText("Отчёт сохранён", new() { Exact = false })).ToBeVisibleAsync();
                 string reportPath = Path.Combine(root, "Итог.txt");
@@ -179,7 +175,7 @@ public class EncodingBrowserTests
         }
         catch (PlaywrightException)
         {
-            throw new InvalidOperationException("Chromium не открыл локальную страницу входа.");
+            throw new InvalidOperationException("Браузер не открыл локальную страницу входа.");
         }
     }
 

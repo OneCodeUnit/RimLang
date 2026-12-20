@@ -48,7 +48,7 @@ public partial class ModKitBrowserTests
 
                 await ChoosePluginPathAsync(page, "Документ XML", xml, file: true);
                 await ChoosePluginPathAsync(page, "Папка переводов", Path.GetDirectoryName(xml)!, file: false);
-                await page.GetByLabel("Заголовок отчёта").FillAsync("Отчёт по переводу");
+                await TestBrowser.FillAsync(page.GetByLabel("Заголовок отчёта"), "Отчёт по переводу");
                 await page.GetByLabel("Показать корневой элемент").UncheckAsync();
                 await Button(page, "Выполнить операцию").ClickAsync();
                 await Expect(page.GetByRole(AriaRole.Status)).ToHaveTextAsync("Отчёт по переводу");
@@ -96,7 +96,7 @@ public partial class ModKitBrowserTests
     {
         await page.GetByLabel(label, new() { Exact = true }).Locator("xpath=..").GetByRole(AriaRole.Button, new() { Name = "Выбрать", Exact = true }).ClickAsync();
         ILocator dialog = page.GetByRole(AriaRole.Dialog);
-        await dialog.GetByLabel("Абсолютный путь").FillAsync(path);
+        await TestBrowser.FillAsync(dialog.GetByLabel("Абсолютный путь"), path);
         await dialog.GetByRole(AriaRole.Button, new() { Name = file ? "Выбрать файл" : "Выбрать", Exact = true }).ClickAsync();
         await Expect(dialog).ToHaveCountAsync(0);
     }

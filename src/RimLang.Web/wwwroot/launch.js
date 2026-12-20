@@ -5,11 +5,6 @@ async function openSession() {
     if (!ticket) return;
 
     const status = document.getElementById("launch-status");
-    if (!/Chrom(e|ium)\//.test(navigator.userAgent)) {
-        status.textContent = "Скопируйте адрес этой страницы и откройте его в Chrome или Edge.";
-        return;
-    }
-
     history.replaceState(null, "", location.pathname);
     if (!/^[0-9A-F]{64}$/.test(ticket)) return;
 

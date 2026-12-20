@@ -35,27 +35,23 @@ public sealed class GameUpdateBrowserTests
                 services.AddSingleton(new ModKitWorkspace(Path.Combine(root, "settings", "modkit.json")));
             });
             using IPlaywright playwright = await Playwright.CreateAsync();
-            await using IBrowser browser = await playwright.Chromium.LaunchAsync(new()
-            {
-                Channel = Environment.GetEnvironmentVariable("RIMLANG_CHROMIUM_CHANNEL"),
-                Args = ["--disable-background-networking", "--no-proxy-server"]
-            });
+            await using IBrowser browser = await TestBrowser.LaunchAsync(playwright);
             await using IBrowserContext context = await browser.NewContextAsync(new() { ServiceWorkers = ServiceWorkerPolicy.Block });
             string origin = host.Address.GetLeftPart(UriPartial.Authority);
             await context.RouteAsync("**/*", route => new Uri(route.Request.Url).GetLeftPart(UriPartial.Authority) == origin
                 ? route.ContinueAsync() : route.AbortAsync());
             IPage first = await context.NewPageAsync();
             try { await first.GotoAsync(host.CreateLaunchUri().AbsoluteUri); }
-            catch (PlaywrightException) { throw new InvalidOperationException("Chromium не открыл локальную страницу входа."); }
+            catch (PlaywrightException) { throw new InvalidOperationException("Браузер не открыл локальную страницу входа."); }
 
             await Button(first, "Перевод игры").ClickAsync();
             await Button(first, "Выбрать папку игры").ClickAsync();
             ILocator picker = first.GetByRole(AriaRole.Dialog);
-            await picker.GetByLabel("Абсолютный путь").FillAsync(game);
+            await TestBrowser.FillAsync(picker.GetByLabel("Абсолютный путь"), game);
             await picker.GetByRole(AriaRole.Button, new() { Name = "Выбрать", Exact = true }).ClickAsync();
             await Expect(first.GetByLabel("Папка RimWorld")).ToHaveValueAsync(game);
-            await first.GetByLabel("Репозиторий GitHub").FillAsync("owner/test-repo");
-            await first.GetByLabel("Имя папки языка").FillAsync("Русский тестовый");
+            await TestBrowser.FillAsync(first.GetByLabel("Репозиторий GitHub"), "owner/test-repo");
+            await TestBrowser.FillAsync(first.GetByLabel("Имя папки языка"), "Русский тестовый");
             await first.GetByLabel("Пробный запуск (dry-run)").CheckAsync();
             await Button(first, "Сохранить настройки").ClickAsync();
             await Expect(Button(first, "Удалить перевод")).ToBeDisabledAsync();

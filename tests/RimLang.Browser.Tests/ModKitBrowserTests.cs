@@ -202,11 +202,7 @@ public partial class ModKitBrowserTests
             services.AddSingleton(workspace);
         });
         using IPlaywright playwright = await Playwright.CreateAsync();
-        await using IBrowser browser = await playwright.Chromium.LaunchAsync(new()
-        {
-            Channel = Environment.GetEnvironmentVariable("RIMLANG_CHROMIUM_CHANNEL"),
-            Args = ["--disable-background-networking", "--no-proxy-server"]
-        });
+        await using IBrowser browser = await TestBrowser.LaunchAsync(playwright);
         await using IBrowserContext context = await browser.NewContextAsync(new() { ServiceWorkers = ServiceWorkerPolicy.Block });
         string origin = host.Address.GetLeftPart(UriPartial.Authority);
         await context.RouteAsync("**/*", route => new Uri(route.Request.Url).GetLeftPart(UriPartial.Authority) == origin
@@ -218,7 +214,7 @@ public partial class ModKitBrowserTests
         }
         catch (PlaywrightException)
         {
-            throw new InvalidOperationException("Chromium не открыл локальную страницу входа.");
+            throw new InvalidOperationException("Браузер не открыл локальную страницу входа.");
         }
         await test(page);
     }
@@ -233,7 +229,7 @@ public partial class ModKitBrowserTests
     {
         await Button(page, "Выбрать папку").ClickAsync();
         ILocator dialog = page.GetByRole(AriaRole.Dialog);
-        await dialog.GetByLabel("Абсолютный путь").FillAsync(path);
+        await TestBrowser.FillAsync(dialog.GetByLabel("Абсолютный путь"), path);
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Выбрать", Exact = true }).ClickAsync();
         await Expect(page.GetByLabel("Папка мода")).ToHaveValueAsync(path);
     }
@@ -242,7 +238,7 @@ public partial class ModKitBrowserTests
     {
         await Button(page, button).ClickAsync();
         ILocator dialog = page.GetByRole(AriaRole.Dialog);
-        await dialog.GetByLabel("Абсолютный путь").FillAsync(path);
+        await TestBrowser.FillAsync(dialog.GetByLabel("Абсолютный путь"), path);
         await dialog.GetByRole(AriaRole.Button, new() { Name = file ? "Выбрать файл" : "Выбрать", Exact = true }).ClickAsync();
         await Expect(dialog).ToHaveCountAsync(0);
     }
@@ -251,7 +247,7 @@ public partial class ModKitBrowserTests
     {
         await Button(page, "Сохранить отчёт").ClickAsync();
         ILocator dialog = page.GetByRole(AriaRole.Dialog);
-        await dialog.GetByLabel("Абсолютный путь").FillAsync(path);
+        await TestBrowser.FillAsync(dialog.GetByLabel("Абсолютный путь"), path);
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Сохранить", Exact = true }).ClickAsync();
         await Expect(page.GetByText(path, new() { Exact = false })).ToBeVisibleAsync();
     }
