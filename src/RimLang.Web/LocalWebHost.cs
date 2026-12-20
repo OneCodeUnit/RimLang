@@ -80,16 +80,12 @@ public sealed class LocalWebHost : IAsyncDisposable
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();
         builder.Services.AddMudServices();
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
-        builder.Services.AddAntiforgery(options =>
-        {
-            ConfigureCookie(options.Cookie, $"{name}.antiforgery");
-            // ASP.NET Core requires an HTTPS request to emit an antiforgery cookie with SecurePolicy.Always.
-            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-        });
+        builder.Services.AddAntiforgery(options => ConfigureCookie(options.Cookie, $"{name}.antiforgery"));
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
             {
                 ConfigureCookie(options.Cookie, $"{name}.session");
+                options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                 options.ExpireTimeSpan = TimeSpan.FromHours(24);
                 options.Events.OnRedirectToLogin = context =>
                 {
@@ -103,6 +99,8 @@ public sealed class LocalWebHost : IAsyncDisposable
 
         WebApplication app = builder.Build();
         app.Use((context, next) => LocalRequest.InvokeAsync(context, next, host));
+        // Antiforgery отклоняет HTTP при SecurePolicy.Always. Ставим Secure при отправке обеих cookie.
+        app.UseCookiePolicy(new CookiePolicyOptions { Secure = CookieSecurePolicy.Always });
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseAntiforgery();
@@ -170,7 +168,6 @@ public sealed class LocalWebHost : IAsyncDisposable
         cookie.Name = name;
         cookie.HttpOnly = true;
         cookie.SameSite = SameSiteMode.Strict;
-        cookie.SecurePolicy = CookieSecurePolicy.Always;
     }
 
     private static async Task<IResult> OpenSessionAsync(HttpContext context, LaunchTickets tickets, [FromForm] string ticket)
