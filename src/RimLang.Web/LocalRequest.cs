@@ -9,7 +9,8 @@ internal static class LocalRequest
         if (!request.Host.Equals(authority))
             return RejectAsync(context, StatusCodes.Status400BadRequest);
 
-        string origin = $"http://{authority}";
+        string origin = $"{request.Scheme}://{authority}";
+        string socketScheme = request.IsHttps ? "wss" : "ws";
         bool originRequired = request.Headers.ContainsKey("Upgrade")
             || (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method));
         if ((originRequired || request.Headers.ContainsKey("Origin"))
@@ -21,7 +22,7 @@ internal static class LocalRequest
         IHeaderDictionary headers = context.Response.Headers;
         headers.ContentSecurityPolicy =
             $"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-            $"connect-src 'self' ws://{authority}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+            $"connect-src 'self' {socketScheme}://{authority}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
         headers["Referrer-Policy"] = "no-referrer";
         headers.XContentTypeOptions = "nosniff";
         if (request.Path == "/" || request.Path == "/launch" || request.Path == "/session")

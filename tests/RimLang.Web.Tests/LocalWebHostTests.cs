@@ -9,11 +9,22 @@ namespace RimLang.Web.Tests;
 
 public class LocalWebHostTests
 {
-    [Fact]
-    public async Task Session_RequiresOneTimeTicketAndAntiforgeryAndProtectsInteractiveEndpoint()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Session_RequiresOneTimeTicketAndAntiforgeryAndProtectsInteractiveEndpoint(bool https)
     {
-        await using LocalWebHost host = await StartHostAsync();
-        using HttpClient client = CreateClient(host.Address);
+        using var certificate = https ? LoopbackCertificate.Create() : null;
+        await using LocalWebHost host = await StartHostAsync(certificate);
+        using HttpClient client = https
+            ? new HttpClient(new HttpClientHandler
+            {
+                UseCookies = false,
+                UseProxy = false,
+                ServerCertificateCustomValidationCallback = (_, peer, _, _) => certificate!.Equals(peer)
+            }) { BaseAddress = host.Address }
+            : CreateClient(host.Address);
+        Assert.Equal(https ? "https" : "http", host.Address.Scheme);
 
         using HttpResponseMessage anonymous = await client.GetAsync("/");
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
@@ -42,7 +53,7 @@ public class LocalWebHostTests
 
         using HttpResponseMessage session = await OpenSessionAsync(client, ticket, antiforgery, token);
         Assert.Equal(HttpStatusCode.NoContent, session.StatusCode);
-        string cookie = ReadCookie(session, ".session=", secure: true);
+        string cookie = ReadCookie(session, ".session=");
         using HttpResponseMessage replay = await OpenSessionAsync(client, ticket, antiforgery, token);
         Assert.Equal(HttpStatusCode.Forbidden, replay.StatusCode);
         using HttpResponseMessage second =
@@ -78,10 +89,10 @@ public class LocalWebHostTests
         Assert.Equal("wOF2"u8.ToArray(), (await font.Content.ReadAsByteArrayAsync())[..4]);
     }
 
-    private static Task<LocalWebHost> StartHostAsync()
+    private static Task<LocalWebHost> StartHostAsync(System.Security.Cryptography.X509Certificates.X509Certificate2? certificate = null)
     {
         string settings = Path.Combine(Path.GetTempPath(), $"RimLang-auth-{Guid.NewGuid():N}");
-        return LocalWebHost.StartAsync(configureServices: services => services.AddSingleton(_ => new ApplicationComposition(settings)));
+        return LocalWebHost.StartAsync(configureServices: services => services.AddSingleton(_ => new ApplicationComposition(settings)), loopbackCertificate: certificate);
     }
 
     private static HttpClient CreateClient(Uri address) => new(new SocketsHttpHandler
@@ -128,11 +139,11 @@ public class LocalWebHostTests
         return SendAsync(client, HttpMethod.Post, "/session", cookie, new FormUrlEncodedContent(fields), origin);
     }
 
-    private static string ReadCookie(HttpResponseMessage response, string nameEnd, bool secure = false)
+    private static string ReadCookie(HttpResponseMessage response, string nameEnd)
     {
         string header = Assert.Single(response.Headers.GetValues("Set-Cookie"), value => value.Contains(nameEnd));
-        if (secure)
-            Assert.Contains("secure", header, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(header.Split(';', StringSplitOptions.TrimEntries).Skip(1),
+            attribute => attribute.Equals("Secure", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("httponly", header, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=strict", header, StringComparison.OrdinalIgnoreCase);
         return header.Split(';', 2)[0];

@@ -32,9 +32,10 @@ public class SafariBrowserTests
             byte[] original = await File.ReadAllBytesAsync(Path.Combine(fixtures, "windows-1251.xml"));
             await File.WriteAllBytesAsync(file, original);
 
+            using var certificate = LoopbackCertificate.Create();
             await using LocalWebHost host = await LocalWebHost.StartAsync(configureServices: services =>
-                services.AddSingleton(_ => new ApplicationComposition(Path.Combine(root, "settings"))));
-            using var driver = new SafariDriver();
+                services.AddSingleton(_ => new ApplicationComposition(Path.Combine(root, "settings"))), loopbackCertificate: certificate);
+            using var driver = new SafariDriver(new SafariOptions { AcceptInsecureCertificates = true });
             try
             {
                 driver.Navigate().GoToUrl(host.CreateLaunchUri().AbsoluteUri);
@@ -61,7 +62,10 @@ public class SafariBrowserTests
                     }
                     await Task.Delay(150);
                 }
-                throw new TimeoutException($"Safari не дождался элемента {xpath}.");
+                string stage = driver.FindElements(By.Id("launch-status")).Count > 0 ? "страница входа"
+                    : driver.FindElements(By.CssSelector(".rimlang-app")).Count > 0 ? "интерфейс RimLang"
+                    : "интерфейс не загружен";
+                throw new TimeoutException($"Safari не дождался элемента {xpath}. Этап — {stage}.");
             }
 
             async Task Click(string label) =>

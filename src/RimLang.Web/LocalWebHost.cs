@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Reflection;
 using System.Security.Claims;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -34,11 +35,11 @@ public sealed class LocalWebHost : IAsyncDisposable
 
     public static async Task<LocalWebHost> StartAsync(
         Assembly? assetAssembly = null, CancellationToken cancellationToken = default,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null, X509Certificate2? loopbackCertificate = null)
     {
         // Chromium treats *.localhost as loopback. Each instance gets its own cookie host.
         string name = $"rimlang-{Guid.NewGuid():N}";
-        string host = $"{name}.localhost";
+        string host = loopbackCertificate is null ? $"{name}.localhost" : IPAddress.Loopback.ToString();
         var tickets = new LaunchTickets();
         Assembly webAssembly = typeof(LocalWebHost).Assembly;
         string assets = (assetAssembly ?? webAssembly).GetName().Name!;
@@ -56,7 +57,11 @@ public sealed class LocalWebHost : IAsyncDisposable
         {
             // Use only the loopback listener, including when URL settings are inherited from the shell.
             options.Configure(new ConfigurationBuilder().Build());
-            options.Listen(IPAddress.Loopback, 0);
+            options.Listen(IPAddress.Loopback, 0, listener =>
+            {
+                if (loopbackCertificate is not null)
+                    listener.UseHttps(loopbackCertificate);
+            });
         });
 
         builder.Services.AddSingleton(_ => new ApplicationComposition(
@@ -79,7 +84,7 @@ public sealed class LocalWebHost : IAsyncDisposable
         {
             ConfigureCookie(options.Cookie, $"{name}.antiforgery");
             // ASP.NET Core requires an HTTPS request to emit an antiforgery cookie with SecurePolicy.Always.
-            options.Cookie.SecurePolicy = CookieSecurePolicy.None;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>

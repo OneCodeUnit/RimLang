@@ -29,7 +29,7 @@ dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER
 dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER=safari --filter FullyQualifiedName~SafariBrowserTests
 ```
 
-В Safari CI проверяет вход, выбор папки, предпросмотр и запись XML. После успеха всех прогонов CI собирает автономный артефакт `RimLang-win-x64`.
+В Safari CI через [локальный HTTPS](docs/local-host.md#локальный-доступ) проверяет вход, выбор папки, предпросмотр и запись XML. После успеха всех прогонов CI собирает автономный артефакт `RimLang-win-x64`.
 
 ## Запуск
 
