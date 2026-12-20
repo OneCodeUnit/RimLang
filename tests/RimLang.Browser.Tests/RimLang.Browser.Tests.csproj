@@ -9,7 +9,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="Microsoft.Playwright" Version="1.65.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
     <ProjectReference Include="../../src/RimLang.Web/RimLang.Web.csproj" />
     <ProjectReference Include="../../examples/RimLang.XmlOverview/RimLang.XmlOverview.csproj" ReferenceOutputAssembly="false" />
     <None Include="../../examples/RimLang.XmlOverview/bin/$(Configuration)/$(TargetFramework)/RimLang.XmlOverview.dll;../../examples/RimLang.XmlOverview/bin/$(Configuration)/$(TargetFramework)/RimLang.XmlOverview.deps.json;../../examples/RimLang.XmlOverview/bin/$(Configuration)/$(TargetFramework)/plugin.json"
