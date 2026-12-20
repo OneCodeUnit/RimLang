@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using RimLang.Application.Files;
 using RimLang.Application.Plugins;
@@ -54,47 +55,56 @@ public sealed class PluginOperationTests
         string input = Path.Combine(root, "Translation.xml");
         File.WriteAllText(input, "<LanguageData><Hello>текст</Hello></LanguageData>");
 
-        try
-        {
-            await CheckExternalOperationAsync(settings, input, healthy, missing);
-            using var restarted = new ModKitWorkspace(settings);
-            Assert.True(restarted.RefreshPlugins(restarted.Snapshot.Version));
-            Assert.Contains(restarted.Snapshot.PluginOperations.Plugins, plugin => plugin.Folder == healthy && !plugin.Enabled);
-            Assert.Equal("builtin:structure", Assert.Single(restarted.Snapshot.PluginOperations.Operations).Id);
-            Assert.False(restarted.TryRunPluginOperation(restarted.Snapshot.Version, healthy, new Dictionary<string, string>()));
-        }
-        finally
-        {
-            // Windows retains mapped assemblies until the collectible load context is collected.
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-        }
-    }
-
-    private static async Task CheckExternalOperationAsync(string settings, string input, string healthy, string missing)
-    {
-        using var workspace = new ModKitWorkspace(settings);
-        Assert.True(workspace.RefreshPlugins(workspace.Snapshot.Version));
-        Assert.True(workspace.SetPluginEnabled(workspace.Snapshot.Version, missing, enabled: true));
-        PluginInfo broken = Assert.Single(workspace.Snapshot.PluginOperations.Plugins, plugin => plugin.Folder == missing);
+        PluginOperationsSnapshot active = await RunHostAsync(settings, input);
+        PluginInfo broken = Assert.Single(active.Plugins, plugin => plugin.Folder == missing);
         Assert.False(broken.Enabled);
         Assert.Contains("RimLang.XmlOverview", broken.Error);
-        Assert.Equal("builtin:structure", Assert.Single(workspace.Snapshot.PluginOperations.Operations).Id);
-
-        Assert.True(workspace.SetPluginEnabled(workspace.Snapshot.Version, healthy, enabled: true));
-        Assert.Contains(workspace.Snapshot.PluginOperations.Operations, operation => operation.Id == healthy);
-        Assert.True(workspace.TryRunPluginOperation(workspace.Snapshot.Version, healthy, new Dictionary<string, string>
-        {
-            ["source"] = input,
-            ["label"] = "Проверка зависимости"
-        }));
-        await workspace.PrepareExitAsync(stopOperation: false).WaitAsync(TimeSpan.FromSeconds(10));
-
-        var run = Assert.IsType<PluginRun>(workspace.Snapshot.PluginOperations.Run);
+        Assert.Contains(active.Operations, operation => operation.Id == "builtin:structure");
+        Assert.Contains(active.Operations, operation => operation.Id == healthy);
+        Assert.DoesNotContain(active.Operations, operation => operation.Id == missing);
+        var run = Assert.IsType<PluginRun>(active.Run);
         Assert.Null(run.Error);
         Assert.Equal("Проверка зависимости", run.Result?.Summary);
         Assert.Contains(new OperationRow("Корневой элемент", "LanguageData"), run.Result!.Rows);
+
+        PluginOperationsSnapshot restarted = await RunHostAsync(settings);
+        Assert.Contains(restarted.Plugins, plugin => plugin.Folder == healthy && !plugin.Enabled);
+        Assert.Equal("builtin:structure", Assert.Single(restarted.Operations).Id);
+    }
+
+    private static async Task<PluginOperationsSnapshot> RunHostAsync(string settings, string? input = null)
+    {
+        // A separate process releases mapped DLLs before the test deletes its plugin copies.
+        var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "RimLang.PluginTestHost.dll"));
+        start.ArgumentList.Add(settings);
+        if (input is not null)
+            start.ArgumentList.Add(input);
+
+        using Process process = Process.Start(start) ?? throw new InvalidOperationException("Не удалось запустить тестовый хост.");
+        Task<string> output = process.StandardOutput.ReadToEndAsync();
+        Task<string> errors = process.StandardError.ReadToEndAsync();
+        try
+        {
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            }
+        }
+
+        Assert.True(process.ExitCode == 0, await errors);
+        return Assert.IsType<PluginOperationsSnapshot>(JsonSerializer.Deserialize<PluginOperationsSnapshot>(await output));
     }
 
     private static void InstallFixture(string root, string id, bool includeDependency)

@@ -18,5 +18,8 @@
     <ProjectReference Include="../Fixtures/RimLang.DependentPlugin/RimLang.DependentPlugin.csproj" ReferenceOutputAssembly="false" />
     <None Include="../Fixtures/RimLang.DependentPlugin/bin/$(Configuration)/$(TargetFramework)/RimLang.DependentPlugin.dll;../Fixtures/RimLang.DependentPlugin/bin/$(Configuration)/$(TargetFramework)/RimLang.DependentPlugin.deps.json;../Fixtures/RimLang.DependentPlugin/bin/$(Configuration)/$(TargetFramework)/RimLang.XmlOverview.dll"
           Link="Fixtures/DependentPlugin/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../Fixtures/RimLang.PluginTestHost/RimLang.PluginTestHost.csproj" ReferenceOutputAssembly="false" />
+    <None Include="../Fixtures/RimLang.PluginTestHost/bin/$(Configuration)/$(TargetFramework)/RimLang.PluginTestHost.dll;../Fixtures/RimLang.PluginTestHost/bin/$(Configuration)/$(TargetFramework)/RimLang.PluginTestHost.deps.json;../Fixtures/RimLang.PluginTestHost/bin/$(Configuration)/$(TargetFramework)/RimLang.PluginTestHost.runtimeconfig.json"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
