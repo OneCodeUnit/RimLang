@@ -61,6 +61,22 @@ public sealed class GameUpdateWorkspaceTests : IDisposable
         AssertOriginal();
     }
 
+    [Theory]
+    [InlineData("repo/../../extracted-other/file.xml")]
+    [InlineData("repo/../../extracted-other/")]
+    [InlineData(@"repo/..\..\extracted-other\file.xml")]
+    public async Task ArchiveRejectsPathsOutsideDestinationBeforeCreatingFilesOrDirectories(string entry)
+    {
+        string archivePath = Path.Combine(_temp.FullName, "translation.zip");
+        using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+            archive.CreateEntry(entry);
+
+        string destination = Path.Combine(_temp.FullName, "extracted");
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            TranslationArchive.ExtractAsync(archivePath, destination, CancellationToken.None));
+        Assert.False(Directory.Exists(Path.Combine(_temp.FullName, "extracted-other")));
+    }
+
     [Fact]
     public async Task PinnedArchiveAndDryRunLeaveOldFilesAndShaOnDownloadFailure()
     {

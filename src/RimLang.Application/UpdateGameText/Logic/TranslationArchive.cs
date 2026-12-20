@@ -27,6 +27,9 @@ internal static class TranslationArchive
         if (archive.Entries.Count > MaxEntries)
             throw new InvalidDataException("В архиве перевода слишком много записей.");
 
+        string destinationRoot = Path.GetFullPath(destination);
+        if (!Path.EndsInDirectorySeparator(destinationRoot))
+            destinationRoot += Path.DirectorySeparatorChar;
         string? root = null;
         long remainingBytes = MaxExpandedBytes;
         byte[] buffer = new byte[81920];
@@ -44,7 +47,10 @@ internal static class TranslationArchive
             if (parts[0] != root)
                 throw new InvalidDataException("В архиве ожидается одна корневая папка GitHub.");
 
-            string path = Path.Combine(destination, Path.Combine(parts));
+            string path = Path.GetFullPath(Path.Combine(destinationRoot, Path.Combine(parts)));
+            if (!path.StartsWith(destinationRoot, StringComparison.Ordinal))
+                throw new InvalidDataException("Путь в архиве выходит за пределы папки распаковки.");
+
             if (directory)
             {
                 if (entry.Length != 0)
