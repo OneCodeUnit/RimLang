@@ -16,4 +16,7 @@
     <Project Path="tests/RimLang.UpdateGameText.Tests/RimLang.UpdateGameText.Tests.csproj" />
     <Project Path="tests/RimLang.Web.Tests/RimLang.Web.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/Fixtures/">
+    <Project Path="tests/Fixtures/RimLang.DependentPlugin/RimLang.DependentPlugin.csproj" />
+  </Folder>
 </Solution>

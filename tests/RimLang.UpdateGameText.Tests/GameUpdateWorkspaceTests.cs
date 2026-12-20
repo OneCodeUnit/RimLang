@@ -148,6 +148,41 @@ public sealed class GameUpdateWorkspaceTests : IDisposable
         AssertOriginal();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnusableArchiveLeavesGameAndSettingsIntactAndRemovesDownload(bool emptyZip)
+    {
+        string? download = null;
+        var source = new TestSource
+        {
+            WriteArchive = destination =>
+            {
+                download = Assert.IsType<FileStream>(destination).Name;
+                if (emptyZip)
+                {
+                    using var archive = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
+                }
+                else
+                    destination.Write("incomplete download"u8);
+            }
+        };
+        var workspace = new GameUpdateWorkspace(_settings, source);
+        byte[] settings = File.ReadAllBytes(_settings);
+        Assert.True(workspace.Check(workspace.Snapshot.Version));
+        Assert.True(workspace.Install((await FinishedAsync(workspace)).Version));
+
+        var failed = await FinishedAsync(workspace);
+        Assert.Equal(GameUpdateStatus.Failed, failed.Status);
+        Assert.False(string.IsNullOrWhiteSpace(failed.Message));
+        Assert.Equal((GameTextSettings.DefaultRepository, NewSha), Assert.Single(source.Downloads));
+        Assert.Equal(settings, File.ReadAllBytes(_settings));
+        AssertOriginal();
+        Assert.False(File.Exists(Path.Combine(_game, "Data", ".rimlang.lock")));
+        Assert.NotNull(download);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(download)));
+    }
+
     [Fact]
     public async Task FailureAfterFirstModuleRollsBackAndRetryInstallsThenDeletes()
     {
@@ -204,6 +239,37 @@ public sealed class GameUpdateWorkspaceTests : IDisposable
         Assert.Equal(GameTextSettings.InitialSha, GameTextSettings.Load(_settings).Sha);
         Assert.Equal("English", File.ReadAllText(_english));
         AssertNoWorkDirectories();
+    }
+
+    [Fact]
+    public async Task FailedRollbackKeepsTheOriginalTranslationAvailableForRecovery()
+    {
+        string? retained = null;
+        byte[] originalCore = File.ReadAllBytes(_oldCore);
+        byte[] settings = File.ReadAllBytes(_settings);
+        var workspace = new GameUpdateWorkspace(_settings, new TestSource(), module =>
+        {
+            Assert.Equal("Core", module);
+            string languages = Path.Combine(_game, "Data", module, "Languages");
+            retained = Assert.Single(Directory.GetDirectories(languages, ".rimlang-*"));
+            Directory.CreateDirectory(Path.Combine(retained, "new"));
+            throw new IOException("Сбой после замены Core.");
+        });
+
+        Assert.True(workspace.Check(workspace.Snapshot.Version));
+        Assert.True(workspace.Install((await FinishedAsync(workspace)).Version));
+        var failed = await FinishedAsync(workspace);
+
+        Assert.Equal(GameUpdateStatus.Failed, failed.Status);
+        Assert.NotNull(retained);
+        Assert.Contains("Не удалось полностью восстановить перевод", failed.Message);
+        Assert.Contains(retained, failed.Message);
+        Assert.Equal(retained, Assert.Single(Directory.GetDirectories(_game, ".rimlang-*", SearchOption.AllDirectories)));
+        Assert.Equal(originalCore, File.ReadAllBytes(Path.Combine(retained, "previous", Path.GetFileName(_oldCore))));
+        Assert.Equal("старый Royalty", File.ReadAllText(_oldRoyalty));
+        Assert.Equal("English", File.ReadAllText(_english));
+        Assert.Equal(settings, File.ReadAllBytes(_settings));
+        Assert.Equal(OldSha, new GameUpdateWorkspace(_settings, new TestSource()).Snapshot.InstalledRevision);
     }
 
     [Theory]
@@ -400,6 +466,7 @@ public sealed class GameUpdateWorkspaceTests : IDisposable
         public Exception? DownloadError { get; set; }
         public TaskCompletionSource? DownloadGate { get; set; }
         public TaskCompletionSource? DownloadStarted { get; set; }
+        public Action<Stream>? WriteArchive { get; init; }
         public List<(string, string)> Downloads { get; } = [];
 
         public Task<string> GetRevisionAsync(string repository, CancellationToken cancellationToken) =>
@@ -413,6 +480,11 @@ public sealed class GameUpdateWorkspaceTests : IDisposable
                 await DownloadGate.Task.WaitAsync(cancellationToken);
             if (DownloadError is not null)
                 throw DownloadError;
+            if (WriteArchive is { } writeArchive)
+            {
+                writeArchive(destination);
+                return;
+            }
             using var zip = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
             foreach (string module in new[] { "Core", "Royalty", "Odyssey", "Uninstalled", "RimWorldUniverse" })
             {

@@ -38,19 +38,23 @@ public class FolderTextComparerTests
         Assert.Equal([new TextEntry("B", "бэ", null), new TextEntry("C", "в", "c2"), new TextEntry("D", "г", null)], diff.OnlyNew);
     }
 
-    [Fact]
-    public void ComparePair_DuplicateEntriesNeedPairs()
+    [Theory]
+    [InlineData(2, 1, 1, 1, 0)]
+    [InlineData(1, 3, 1, 0, 2)]
+    [InlineData(2, 2, 2, 0, 0)]
+    public void ComparePair_DuplicateEntriesNeedPairs(int oldCopies, int newCopies, int common, int onlyOld, int onlyNew)
     {
         using var dir = new TempDirectory();
-        string old = dir.WriteFile("old.xml", "<LanguageData><A>а</A><A>а</A></LanguageData>");
-        string updated = dir.WriteFile("new.xml", "<LanguageData><A>а</A></LanguageData>");
+        static string Xml(int copies) => $"<LanguageData>{string.Concat(Enumerable.Repeat("<A>а</A>", copies))}</LanguageData>";
+        string old = dir.WriteFile("old.xml", Xml(oldCopies));
+        string updated = dir.WriteFile("new.xml", Xml(newCopies));
 
         FilePairComparison result = FolderTextComparer.ComparePair("x.xml", old, updated);
 
-        Assert.Equal(FilePairState.Different, result.State);
-        Assert.Equal(1, result.CommonCount);
-        Assert.Single(result.OnlyOld);
-        Assert.Empty(result.OnlyNew);
+        Assert.Equal(oldCopies == newCopies ? FilePairState.Same : FilePairState.Different, result.State);
+        Assert.Equal(common, result.CommonCount);
+        Assert.Equal(Enumerable.Repeat(new TextEntry("A", "а", null), onlyOld), result.OnlyOld);
+        Assert.Equal(Enumerable.Repeat(new TextEntry("A", "а", null), onlyNew), result.OnlyNew);
     }
 
     [Fact]
