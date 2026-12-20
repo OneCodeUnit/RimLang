@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: nuget
     directories:
@@ -11,3 +15,9 @@ updates:
       - /tests/*
     schedule:
       interval: monthly
+    groups:
+      testing:
+        patterns:
+          - "Microsoft.NET.Test.Sdk"
+          - "xunit*"
+          - "coverlet.collector"
