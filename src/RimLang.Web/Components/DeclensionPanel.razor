@@ -66,6 +66,10 @@
             @(Input.WasCancelled ? "Остановлено. " : string.Empty)Записано: @Input.Written ·
             без падежей: @forms.Count(word => word.Forms is null) · не обработано: @(Input.Requested - forms.Count)
         </p>
+        @if (Input.PendingWriteFolder is not null)
+        {
+            <MudButton Variant="Variant.Outlined" Disabled="@(!Enabled)" OnClick="RetryWrite">Повторить запись WordInfo</MudButton>
+        }
     }
     @if (_rows.Count > 0)
     {
@@ -130,6 +134,12 @@
     private Task RefreshQuota()
     {
         Workspace.TryRefreshQuota(State.Version);
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task RetryWrite()
+    {
+        Workspace.TryRetryWordInfo(State.Version);
         return OnChanged.InvokeAsync();
     }
 

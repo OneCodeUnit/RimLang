@@ -2,6 +2,7 @@ using RimLang.Application.Files;
 using RimLang.Core.Models.Morpher;
 using RimLang.Core.Services;
 using RimLang.ModKit.Logic;
+using System.Net;
 
 namespace RimLang.Web.Tests;
 
@@ -56,11 +57,124 @@ public class ModKitDeclensionTests
         }
     }
 
+    [Fact]
+    public async Task FailedWordInfoWriteCanBeRetriedWithoutAnotherMorpherRequest()
+    {
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("RimLang-wordinfo-");
+        string root = LocalPathPicker.ResolveDirectory(temp.FullName);
+        var morpher = new ControlledMorpher(waitForCancellation: false);
+        using var workspace = new ModKitWorkspace(Path.Combine(root, "settings.json"), morpher: morpher);
+        try
+        {
+            string mod = Path.Combine(root, "Mod");
+            string language = Path.Combine(mod, "Common", "Languages", "Russian");
+            string def = Directory.CreateDirectory(Path.Combine(language, "DefInjected", "ThingDef")).FullName;
+            File.WriteAllText(Path.Combine(def, "Names.xml"), "<LanguageData><First.label>лапа</First.label></LanguageData>");
+            string info = Path.Combine(language, "WordInfo");
+            string gender = Path.Combine(Directory.CreateDirectory(Path.Combine(info, "Gender")).FullName, "Female.txt");
+            string cases = Path.Combine(info, "Case.txt");
+            File.WriteAllText(cases, "старое; а; б; в; г; д");
+            File.WriteAllText(gender, "старое\r\n");
+            byte[] originalCases = File.ReadAllBytes(cases);
+            byte[] originalGender = File.ReadAllBytes(gender);
+            Assert.Null(workspace.SelectModFolder(mod, workspace.Snapshot.Version));
+            Assert.True(workspace.TryCollectWords(workspace.Snapshot.Version));
+            await WaitForIdleAsync(workspace);
+            using (File.Open(gender, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Assert.True(workspace.TryDecline(workspace.Snapshot.Version, confirmed: false));
+                await WaitForIdleAsync(workspace);
+                Assert.Contains("Не удалось записать WordInfo", workspace.Snapshot.Error);
+                Assert.Equal(info, workspace.Snapshot.Declension.PendingWriteFolder);
+                Assert.Equal(0, workspace.Snapshot.Declension.Written);
+                Assert.Equal(originalCases, File.ReadAllBytes(cases));
+                Assert.Equal(originalGender, File.ReadAllBytes(gender));
+                Assert.False(File.Exists(Path.Combine(info, "Plural.txt")));
+            }
+
+            Assert.True(workspace.TryRetryWordInfo(workspace.Snapshot.Version));
+            await WaitForIdleAsync(workspace);
+            var completed = workspace.Snapshot;
+            Assert.Equal(1, completed.Declension.Written);
+            Assert.Null(completed.Error);
+            Assert.Null(completed.Declension.PendingWriteFolder);
+            Assert.False(workspace.TryRetryWordInfo(completed.Version));
+            Assert.Equal(1, morpher.QuotaRequests);
+            Assert.Equal(1, morpher.FormRequests);
+            Assert.Single(File.ReadLines(cases), line => line.StartsWith("лапа;", StringComparison.Ordinal));
+            Assert.Single(File.ReadLines(Path.Combine(info, "Plural.txt")), line => line == "лапа; лапы");
+            Assert.Single(File.ReadLines(gender), line => line == "лапа");
+        }
+        finally
+        {
+            await workspace.PrepareExitAsync(stopOperation: true).WaitAsync(TimeSpan.FromSeconds(10));
+            temp.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(503, false)]
+    [InlineData(402, false)]
+    [InlineData(495, true)]
+    [InlineData(496, true)]
+    public async Task MorpherHttpResponseStopsBatchOnlyForServiceErrors(int status, bool continues)
+    {
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("RimLang-morpher-http-");
+        string root = LocalPathPicker.ResolveDirectory(temp.FullName);
+        var handler = new MorpherHandler((HttpStatusCode)status);
+        using var client = new HttpClient(handler);
+        using var workspace = new ModKitWorkspace(Path.Combine(root, "settings.json"), morpher: new MorpherService(client));
+        try
+        {
+            string mod = Path.Combine(root, "Mod");
+            string language = Path.Combine(mod, "Common", "Languages", "Russian");
+            string def = Directory.CreateDirectory(Path.Combine(language, "DefInjected", "ThingDef")).FullName;
+            File.WriteAllText(Path.Combine(def, "Names.xml"),
+                "<LanguageData><First.label>лапа</First.label><Second.label>нога</Second.label><Third.label>лиса</Third.label></LanguageData>");
+            Assert.Null(workspace.SelectModFolder(mod, workspace.Snapshot.Version));
+            Assert.True(workspace.TryCollectWords(workspace.Snapshot.Version));
+            await WaitForIdleAsync(workspace);
+            Assert.True(workspace.TryDecline(workspace.Snapshot.Version, confirmed: false));
+            await WaitForIdleAsync(workspace);
+
+            var completed = workspace.Snapshot;
+            Assert.Equal(continues ? 3 : 2, handler.FormRequests);
+            Assert.Equal(continues ? 2 : 1, completed.Declension.Written);
+            Assert.Equal(continues, completed.Error is null);
+            if (!continues)
+                Assert.Contains("Морфер", completed.Error);
+            string cases = File.ReadAllText(Path.Combine(language, "WordInfo", "Case.txt"));
+            Assert.Contains("лапа; лапы;", cases);
+            Assert.DoesNotContain("нога;", cases);
+            Assert.Equal(continues, cases.Contains("лиса;", StringComparison.Ordinal));
+        }
+        finally
+        {
+            await workspace.PrepareExitAsync(stopOperation: true).WaitAsync(TimeSpan.FromSeconds(10));
+            temp.Delete(recursive: true);
+        }
+    }
+
     private static async Task WaitForIdleAsync(ModKitWorkspace workspace)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         while (workspace.Snapshot.IsRunning)
             await Task.Delay(25, timeout.Token);
+    }
+
+    private sealed class MorpherHandler(HttpStatusCode secondStatus) : HttpMessageHandler
+    {
+        public int FormRequests { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath == "/get-queries-left")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("10") });
+
+            FormRequests++;
+            return Task.FromResult(FormRequests == 2 ? new HttpResponseMessage(secondStatus)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"Р":"лапы"}""") });
+        }
     }
 
     private sealed class ControlledMorpher(bool waitForCancellation) : IMorpherService
@@ -80,7 +194,7 @@ public class ModKitDeclensionTests
         {
             FormRequests++;
             if (FormRequests == 1)
-                return new WordForms { Genitive = "лапы" };
+                return new WordForms { Genitive = "лапы", Plural = new PluralForms { Nominative = "лапы" } };
 
             SecondStarted.TrySetResult();
             if (!waitForCancellation)

@@ -14,6 +14,8 @@ public sealed record GameUpdateSnapshot(long Version, GameUpdateOptions Options,
     public string? Message { get; init; }
     public IReadOnlyList<string> Modules { get; init; } = [];
     public bool IsRunning => Status is GameUpdateStatus.Checking or GameUpdateStatus.Installing or GameUpdateStatus.Deleting;
+    public bool MatchesInstalledRevision => CheckedRevision is not null &&
+        string.Equals(InstalledRevision, CheckedRevision, StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed class GameUpdateWorkspace
@@ -83,9 +85,17 @@ public sealed class GameUpdateWorkspace
         {
             Status = current ? GameUpdateStatus.Current : GameUpdateStatus.UpdateAvailable,
             CheckedRevision = revision,
-            Message = current ? "Установлена актуальная версия перевода." : "Доступна версия перевода. Подтвердите продолжение."
+            Message = current ? "Сохранённая ревизия перевода совпадает с GitHub." : "Доступна версия перевода. Подтвердите продолжение."
         };
     });
+
+    public bool PreviewReinstall(long version) => Edit(version, state => state with
+    {
+        Status = GameUpdateStatus.UpdateAvailable,
+        Message = state.Options.DryRun
+            ? "Проверить файлы и модули этой ревизии в пробном режиме?"
+            : "Переустановить перевод проверенной ревизии? Файлы этого языка в модулях из архива будут заменены."
+    }, GameUpdateStatus.Current);
 
     public bool Install(long version) => Start(version, GameUpdateStatus.Installing, "Загружаем и готовим перевод…",
         InstallAsync, GameUpdateStatus.UpdateAvailable);

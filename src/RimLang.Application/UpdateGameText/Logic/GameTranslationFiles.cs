@@ -33,6 +33,8 @@ internal sealed class GameTranslationFiles(Action<string>? afterModuleChanged)
     public async Task<(string[] Modules, string[] Retained)> InstallAsync(string gamePath, string language, string archiveRoot,
         bool dryRun, Action save, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        using FileStream? gameLock = dryRun ? null : AcquireGameLock(gamePath);
         string[] sourceFolders = Directory.GetDirectories(archiveRoot)
             .Where(folder => !Path.GetFileName(folder).StartsWith('.') &&
                 !Path.GetFileName(folder).Equals("RimWorldUniverse", StringComparison.OrdinalIgnoreCase))
@@ -67,13 +69,30 @@ internal sealed class GameTranslationFiles(Action<string>? afterModuleChanged)
         return (changes.Select(change => change.Target.ModuleName).ToArray(), retained);
     }
 
-    public Task<string[]> RemoveAsync(string gamePath, string language, IReadOnlyList<string> confirmed,
+    public async Task<string[]> RemoveAsync(string gamePath, string language, IReadOnlyList<string> confirmed,
         Action save, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        using FileStream gameLock = AcquireGameLock(gamePath);
         LanguageFolder[] installed = FindInstalled(gamePath, language);
         if (!installed.Select(folder => folder.ModuleName).SequenceEqual(confirmed))
             throw new IOException("Список папок перевода изменился. Запросите удаление ещё раз.");
-        return ApplyAsync(installed.Select(target => new Change(target, null, HadTranslation: true)), save, cancellationToken);
+        return await ApplyAsync(installed.Select(target => new Change(target, null, HadTranslation: true)), save, cancellationToken);
+    }
+
+    private static FileStream AcquireGameLock(string gamePath)
+    {
+        string path = Path.Combine(gamePath, "Data", ".rimlang.lock");
+        LocalPathPicker.RequireFileWithin(gamePath, path, allowMissing: true);
+        try
+        {
+            // Keep the file in place so every process opens and locks the same file.
+            return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException error)
+        {
+            throw new IOException("Не удалось заблокировать папку игры. Если в другом экземпляре RimLang идёт установка или удаление, дождитесь завершения и повторите действие.", error);
+        }
     }
 
     private async Task<string[]> ApplyAsync(IEnumerable<Change> changes, Action save, CancellationToken cancellationToken)

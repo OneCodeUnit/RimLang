@@ -163,12 +163,13 @@ public sealed partial class ModKitWorkspace
                 title += ". Предпросмотр";
             return writer => ResultRows.WriteReport(writer, $"{title}. {ResultRows.Summarize(run.Rows)}", run.Rows);
         }
-        if (state.ToolId == "comment-changes")
+        if (state.ToolId == "comment-changes" && state.Comments.Result is { } comments)
         {
             var visible = VisibleCommentChanges(state.Comments);
-            if (visible.Count > 0)
+            if (visible.Count > 0 || comments.BrokenFiles.Count > 0)
                 return writer => ComparisonText.WriteCommentReport(writer,
-                    $"{title}. {state.Comments.CurrentPath} → {state.Comments.NewPath}. {ComparisonText.Summarize(visible)}", visible);
+                    $"{title}. {state.Comments.CurrentPath} → {state.Comments.NewPath}. {ComparisonText.Summarize(visible)}",
+                    visible, comments.BrokenFiles);
         }
         if (state.ToolId == "same-text" && state.SameText.Result is { Count: > 0 } pairs)
         {

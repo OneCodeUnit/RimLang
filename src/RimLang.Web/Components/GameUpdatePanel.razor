@@ -9,6 +9,8 @@
     bool reset = state.Status == GameUpdateStatus.ResetPending;
     bool pending = update || delete || reset;
     bool canRun = Enabled && !Dirty && !pending && state.Options.GamePath.Length > 0;
+    string installLabel = state.Options.DryRun ? "Запустить dry-run"
+        : state.MatchesInstalledRevision ? "Подтвердить переустановку" : "Установить перевод";
 }
 
 <div class="tool-heading">
@@ -65,6 +67,13 @@
     <div class="tool-actions">
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!canRun)"
                    OnClick="() => ActAsync(state.Version, Workspace.Check)">Проверить версию</MudButton>
+        @if (state.Status == GameUpdateStatus.Current)
+        {
+            <MudButton Variant="Variant.Outlined" Disabled="@(!canRun)"
+                       OnClick="() => ActAsync(state.Version, Workspace.PreviewReinstall)">
+                @(state.Options.DryRun ? "Подготовить пробный запуск" : "Переустановить перевод")
+            </MudButton>
+        }
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!canRun || state.Options.DryRun)"
                    OnClick="() => ActAsync(state.Version, Workspace.PreviewDelete)">Удалить перевод</MudButton>
         <MudButton Disabled="@(!Enabled || Dirty || pending)"
@@ -93,7 +102,7 @@
         <div class="tool-actions">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!Enabled || Dirty)"
                        OnClick="() => ActAsync(state.Version, update ? Workspace.Install : delete ? Workspace.Delete : Workspace.Reset)">
-                @(update ? state.Options.DryRun ? "Запустить dry-run" : "Установить перевод" : delete ? "Подтвердить удаление" : "Подтвердить сброс")
+                @(update ? installLabel : delete ? "Подтвердить удаление" : "Подтвердить сброс")
             </MudButton>
             <MudButton Disabled="@(!Enabled)" OnClick="() => ActAsync(state.Version, Workspace.Decline)">Отмена</MudButton>
         </div>

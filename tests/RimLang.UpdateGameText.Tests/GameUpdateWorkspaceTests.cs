@@ -62,6 +62,45 @@ public sealed class GameUpdateWorkspaceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CheckedInstalledRevisionCanBeReinstalledAfterConfirmation(bool dryRun)
+    {
+        var source = new TestSource { Revision = OldSha };
+        var workspace = new GameUpdateWorkspace(_settings, source);
+        Assert.True(workspace.SaveOptions(workspace.Snapshot.Version, workspace.Snapshot.Options with { DryRun = dryRun }));
+        Assert.True(workspace.Check(workspace.Snapshot.Version));
+        var current = await FinishedAsync(workspace);
+        Assert.Equal(GameUpdateStatus.Current, current.Status);
+        Assert.False(workspace.Install(current.Version));
+        Assert.True(workspace.PreviewReinstall(current.Version));
+        var firstConfirmation = workspace.Snapshot;
+        Assert.True(workspace.Decline(firstConfirmation.Version));
+        Assert.False(workspace.Install(firstConfirmation.Version));
+        Assert.Empty(source.Downloads);
+        AssertOriginal();
+
+        Assert.True(workspace.Check(workspace.Snapshot.Version));
+        Assert.True(workspace.PreviewReinstall((await FinishedAsync(workspace)).Version));
+        Assert.True(workspace.Install(workspace.Snapshot.Version));
+        var completed = await FinishedAsync(workspace);
+        Assert.Equal(dryRun ? GameUpdateStatus.DryRun : GameUpdateStatus.Installed, completed.Status);
+        Assert.Contains("Odyssey", completed.Modules);
+        Assert.Equal((GameTextSettings.DefaultRepository, OldSha), Assert.Single(source.Downloads));
+        Assert.Equal(OldSha, GameTextSettings.Load(_settings).Sha);
+        Assert.Equal("English", File.ReadAllText(_english));
+        string restored = Path.Combine(_game, "Data", "Odyssey", "Languages", GameTextSettings.DefaultLanguage, "Keyed", "New.xml");
+        if (dryRun)
+        {
+            Assert.False(File.Exists(restored));
+            Assert.False(File.Exists(Path.Combine(_game, "Data", ".rimlang.lock")));
+            AssertOriginal();
+        }
+        else
+            Assert.Equal("новый Odyssey", File.ReadAllText(restored));
+    }
+
+    [Theory]
     [InlineData("repo/../../extracted-other/file.xml")]
     [InlineData("repo/../../extracted-other/")]
     [InlineData(@"repo/..\..\extracted-other\file.xml")]
@@ -163,6 +202,57 @@ public sealed class GameUpdateWorkspaceTests : IDisposable
         Assert.False(Directory.Exists(Path.GetDirectoryName(_oldCore)));
         Assert.False(Directory.Exists(Path.GetDirectoryName(_oldRoyalty)));
         Assert.Equal(GameTextSettings.InitialSha, GameTextSettings.Load(_settings).Sha);
+        Assert.Equal("English", File.ReadAllText(_english));
+        AssertNoWorkDirectories();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ActiveInstallBlocksWritesFromAnotherWorkspace(bool delete)
+    {
+        string secondSettings = Path.Combine(Path.GetDirectoryName(_settings)!, "second.json");
+        new GameTextSettings { GamePath = _game, Sha = OldSha }.Save(secondSettings);
+        var source = new TestSource();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = new GameUpdateWorkspace(_settings, source, module =>
+        {
+            if (module == "Core")
+            {
+                entered.SetResult();
+                release.Task.WaitAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+            }
+        });
+        var second = new GameUpdateWorkspace(secondSettings, new TestSource { Revision = new string('f', 40) });
+
+        Assert.True(delete ? second.PreviewDelete(second.Snapshot.Version) : second.Check(second.Snapshot.Version));
+        var confirmed = await FinishedAsync(second);
+        Assert.True(first.Check(first.Snapshot.Version));
+        Assert.True(first.Install((await FinishedAsync(first)).Version));
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.True(delete ? second.Delete(confirmed.Version) : second.Install(confirmed.Version));
+            var blocked = await FinishedAsync(second);
+            Assert.Equal(GameUpdateStatus.Failed, blocked.Status);
+            Assert.Contains("Не удалось заблокировать папку игры", blocked.Message);
+            Assert.Equal(OldSha, GameTextSettings.Load(secondSettings).Sha);
+            Assert.Equal("старый Royalty", File.ReadAllText(_oldRoyalty));
+        }
+        finally
+        {
+            release.TrySetResult();
+            await FinishedAsync(first);
+        }
+
+        Assert.Equal(GameUpdateStatus.Installed, first.Snapshot.Status);
+        Assert.Equal(NewSha, GameTextSettings.Load(_settings).Sha);
+        Assert.Equal("новый Core", File.ReadAllText(InstalledFile(_oldCore)));
+        Assert.Equal("новый Royalty", File.ReadAllText(InstalledFile(_oldRoyalty)));
+        Assert.True(second.PreviewDelete(second.Snapshot.Version));
+        Assert.True(second.Delete(second.Snapshot.Version));
+        Assert.Equal(GameUpdateStatus.Deleted, (await FinishedAsync(second)).Status);
         Assert.Equal("English", File.ReadAllText(_english));
         AssertNoWorkDirectories();
     }

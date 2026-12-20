@@ -13,6 +13,7 @@ public sealed record DeclensionInput
     public int? Quota { get; init; }
     public bool QuotaChecked { get; init; }
     public IReadOnlyList<DeclinedWord>? Forms { get; init; }
+    public string? PendingWriteFolder { get; init; }
     public int Written { get; init; }
     public int Requested { get; init; }
     public bool WasCancelled { get; init; }
@@ -60,7 +61,8 @@ public sealed partial class ModKitWorkspace
                         Collection = collection,
                         SelectedTypes = collection.Words.Select(word => word.DefType).ToHashSet(StringComparer.Ordinal),
                         PendingWords = [],
-                        Forms = null
+                        Forms = null,
+                        PendingWriteFolder = null
                     }
                 });
                 return Task.CompletedTask;
@@ -108,9 +110,28 @@ public sealed partial class ModKitWorkspace
 
                 UpdateDeclension(state => state with
                 {
-                    PendingWords = [], Collection = null, Forms = [], Requested = words.Count, Written = 0, WasCancelled = false
+                    PendingWords = [], Collection = null, Forms = [], PendingWriteFolder = null,
+                    Requested = words.Count, Written = 0, WasCancelled = false
                 });
                 await DeclineAsync(input, words, token);
+            });
+            return true;
+        }
+    }
+
+    public bool TryRetryWordInfo(long version)
+    {
+        lock (_sync)
+        {
+            ModKitSnapshot input = _snapshot;
+            if (!CanChange(version) || input.Declension.PendingWriteFolder is not { } wordInfo ||
+                input.Declension.Forms is not { } forms)
+                return false;
+
+            Start("Повторная запись WordInfo", cancellable: false, _ =>
+            {
+                WriteWordInfo(input.ModFolder, wordInfo, forms);
+                return Task.CompletedTask;
             });
             return true;
         }
@@ -133,8 +154,8 @@ public sealed partial class ModKitWorkspace
 
     private async Task DeclineAsync(ModKitSnapshot input, IReadOnlyList<WordEntry> words, CancellationToken token)
     {
+        string wordInfo = WordInfoWriter.FindFolder(input.ModFolder, input.Language);
         var forms = new List<DeclinedWord>(words.Count);
-        int written = 0;
         SetProgress(0, words.Count);
         try
         {
@@ -149,16 +170,7 @@ public sealed partial class ModKitWorkspace
             }
             finally
             {
-                string wordInfo = WordInfoWriter.FindFolder(input.ModFolder, input.Language);
-                void Validate(string path) => RequireWordInfoFile(input.ModFolder, path);
-                if (forms.Any(form => form.Forms is not null))
-                {
-                    Validate(Path.Combine(wordInfo, WordInfoWriter.CaseFileName));
-                    Validate(Path.Combine(wordInfo, WordInfoWriter.PluralFileName));
-                    foreach (Gender gender in forms.Where(form => form.Forms is not null).Select(form => form.Gender).Distinct())
-                        Validate(Path.Combine(wordInfo, WordInfoWriter.GenderFolderName, gender + ".txt"));
-                    written = WordInfoWriter.Append(wordInfo, forms, Validate);
-                }
+                WriteWordInfo(input.ModFolder, wordInfo, forms);
             }
         }
         finally
@@ -166,11 +178,27 @@ public sealed partial class ModKitWorkspace
             UpdateDeclension(state => state with
             {
                 Forms = forms,
-                Written = written,
                 Requested = words.Count,
                 WasCancelled = token.IsCancellationRequested,
                 Quota = state.Quota is { } left ? Math.Max(0, left - forms.Count) : null
             });
+        }
+    }
+
+    private void WriteWordInfo(string modFolder, string wordInfo, IReadOnlyList<DeclinedWord> forms)
+    {
+        try
+        {
+            int written = WordInfoWriter.Append(wordInfo, forms, path => RequireWordInfoFile(modFolder, path));
+            UpdateDeclension(state => state with { Written = written, PendingWriteFolder = null });
+        }
+        catch (Exception error) when (IsPathError(error))
+        {
+            UpdateDeclension(state => state with
+            {
+                PendingWriteFolder = error is WordInfoRollbackException ? null : wordInfo
+            });
+            throw new IOException($"Не удалось записать WordInfo. {error.Message}", error);
         }
     }
 

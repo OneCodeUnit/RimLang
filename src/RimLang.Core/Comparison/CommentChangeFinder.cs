@@ -14,7 +14,12 @@ public enum CommentChangeKind
     Added,
 
     /// <summary>Ключа больше нет в новой версии.</summary>
-    Removed
+    Removed,
+
+    /// <summary>
+    /// Ключ найден только с одной стороны, а на другой есть нечитаемый файл в той же области поиска.
+    /// </summary>
+    Uncertain
 }
 
 /// <summary>
@@ -60,8 +65,10 @@ public static class CommentChangeFinder
         IReadOnlyList<TranslationFileInfo> newFiles, Action<string>? validateFile = null)
     {
         var brokenFiles = new List<(string, string)>();
-        List<FileEntries> current = ReadAll(currentFiles, brokenFiles, validateFile);
-        List<FileEntries> updated = ReadAll(newFiles, brokenFiles, validateFile);
+        var incompleteCurrent = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var incompleteNew = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        List<FileEntries> current = ReadAll(currentFiles, brokenFiles, incompleteCurrent, validateFile);
+        List<FileEntries> updated = ReadAll(newFiles, brokenFiles, incompleteNew, validateFile);
 
         var currentByScope = KeysByScope(current);
         var newByScope = KeysByScope(updated);
@@ -71,16 +78,19 @@ public static class CommentChangeFinder
 
         foreach (FileEntries file in current)
         {
-            Dictionary<string, LanguageObject> newKeys = newByScope.GetValueOrDefault(Scope(file.File), noKeys);
-            AddIfAny(result, file.File, FindChangedAndRemoved(file.Entries, newKeys));
+            string scope = Scope(file.File);
+            Dictionary<string, LanguageObject> newKeys = newByScope.GetValueOrDefault(scope, noKeys);
+            AddIfAny(result, file.File, FindChangedAndRemoved(file.Entries, newKeys, incompleteNew.Contains(scope)));
         }
 
         foreach (FileEntries file in updated)
         {
-            Dictionary<string, LanguageObject> currentKeys = currentByScope.GetValueOrDefault(Scope(file.File), noKeys);
+            string scope = Scope(file.File);
+            Dictionary<string, LanguageObject> currentKeys = currentByScope.GetValueOrDefault(scope, noKeys);
+            CommentChangeKind kind = incompleteCurrent.Contains(scope) ? CommentChangeKind.Uncertain : CommentChangeKind.Added;
             List<CommentChange> added = file.Entries
                 .Where(entry => !currentKeys.ContainsKey(entry.Key))
-                .Select(entry => new CommentChange(entry.Key, null, entry.Comment, CommentChangeKind.Added))
+                .Select(entry => new CommentChange(entry.Key, null, entry.Comment, kind))
                 .ToList();
             AddIfAny(result, file.File, added);
         }
@@ -125,7 +135,7 @@ public static class CommentChangeFinder
 
     private static List<CommentChange> FindChangedAndRemoved(
         IEnumerable<LanguageObject> currentEntries,
-        Dictionary<string, LanguageObject> newKeys)
+        Dictionary<string, LanguageObject> newKeys, bool incompleteNew = false)
     {
         var changes = new List<CommentChange>();
 
@@ -133,7 +143,8 @@ public static class CommentChangeFinder
         {
             if (!newKeys.TryGetValue(entry.Key, out LanguageObject? newEntry))
             {
-                changes.Add(new CommentChange(entry.Key, entry.Comment, null, CommentChangeKind.Removed));
+                CommentChangeKind kind = incompleteNew ? CommentChangeKind.Uncertain : CommentChangeKind.Removed;
+                changes.Add(new CommentChange(entry.Key, entry.Comment, null, kind));
                 continue;
             }
 
@@ -170,7 +181,7 @@ public static class CommentChangeFinder
     }
 
     private static List<FileEntries> ReadAll(IEnumerable<TranslationFileInfo> files, List<(string, string)> brokenFiles,
-        Action<string>? validateFile)
+        HashSet<string> incompleteScopes, Action<string>? validateFile)
     {
         var result = new List<FileEntries>();
 
@@ -184,6 +195,7 @@ public static class CommentChangeFinder
             catch (Exception exception) when (exception is XmlException or InvalidDataException or IOException or UnauthorizedAccessException)
             {
                 brokenFiles.Add((file.FullPath, exception.Message));
+                incompleteScopes.Add(Scope(file));
             }
         }
 

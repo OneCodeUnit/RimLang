@@ -33,6 +33,8 @@ public partial class ModKitBrowserTests
             Xml("<!-- EN: old text --><Moved.label>текст</Moved.label><!-- EN: removed --><Gone.label>удалён</Gone.label>"));
         string newEn = Write(newMod, "Shared/Languages/Russian/DefInjected/ThingDef/New.xml",
             Xml("<!-- EN: new text --><Moved.label>текст</Moved.label><!-- EN: added --><Added.label>новый</Added.label>"));
+        string unreadableEn = Write(newMod, "Shared/Languages/Russian/DefInjected/ThingDef/Unreadable.xml",
+            "<LanguageData><Gone.label>");
 
         string versions = Path.Combine(root, "Versions");
         Write(versions, "1.5/Languages/Russian/Keyed/Same.xml", Xml("<Same>same</Same>"));
@@ -90,12 +92,18 @@ public partial class ModKitBrowserTests
                 await Button(page, "Сравнить").ClickAsync();
                 await Expect(FileRow(page, "Moved.label")).ToContainTextAsync("Old.xml");
                 await Expect(FileRow(page, "Added.label")).ToBeVisibleAsync();
+                await Expect(FileRow(page, "Gone.label")).ToContainTextAsync("не определено");
+                await Expect(page.GetByText("Ошибки чтения (1)")).ToBeVisibleAsync();
                 await page.GetByLabel("Новые ключи").UncheckAsync();
                 await Expect(FileRow(page, "Added.label")).ToHaveCountAsync(0);
                 string commentReport = Path.Combine(root, "EN.txt");
                 await SaveReport(page, commentReport);
-                Assert.Contains("Moved.label", File.ReadAllText(commentReport));
-                Assert.DoesNotContain("Added.label", File.ReadAllText(commentReport));
+                string report = File.ReadAllText(commentReport);
+                Assert.Contains("Moved.label", report);
+                Assert.DoesNotContain("Added.label", report);
+                Assert.Contains("Gone.label\tremoved\t\tне определено", report);
+                Assert.Contains("Ошибки чтения (1)", report);
+                Assert.Contains(unreadableEn, report);
 
                 await ChooseFolder(page, versions);
                 await ChooseTool(page, "Одинаковый текст");
@@ -162,6 +170,7 @@ public partial class ModKitBrowserTests
         Write(mod, prefix + "DefInjected/ThingDef/Names.xml",
             Xml("<A.label>лапа</A.label><B.label>нога</B.label><C.label>рука</C.label>"));
         string wordInfo = Write(mod, prefix + "WordInfo/Case.txt", "рука; руки\r\n");
+        string gender = Write(mod, prefix + "WordInfo/Gender/Female.txt", "рука\r\n");
         try
         {
             await RunBrowserAsync(workspace, root, async page =>
@@ -176,7 +185,14 @@ public partial class ModKitBrowserTests
                 await Expect(Button(page, "Обработать первые 1")).ToBeVisibleAsync();
                 Assert.Empty(morpher.Words);
                 await page.ReloadAsync();
-                await Button(page, "Обработать первые 1").ClickAsync();
+                using (File.Open(gender, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    await Button(page, "Обработать первые 1").ClickAsync();
+                    await Expect(Button(page, "Повторить запись WordInfo")).ToBeEnabledAsync();
+                    Assert.DoesNotContain("лапа;", File.ReadAllText(wordInfo));
+                }
+                await page.ReloadAsync();
+                await Button(page, "Повторить запись WordInfo").ClickAsync();
                 await Expect(page.GetByText("Записано: 1", new() { Exact = false })).ToBeVisibleAsync();
                 await page.ReloadAsync();
                 await Expect(FileRow(page, "лапа")).ToContainTextAsync("лапы");
@@ -185,7 +201,7 @@ public partial class ModKitBrowserTests
                 Assert.Equal(1, morpher.QuotaRequests);
                 Assert.Contains("лапа; лапы;", File.ReadAllText(wordInfo));
                 Assert.DoesNotContain("нога;", File.ReadAllText(wordInfo));
-                Assert.Contains("лапа", File.ReadAllText(Path.Combine(Path.GetDirectoryName(wordInfo)!, "Gender", "Female.txt")));
+                Assert.Contains("лапа", File.ReadAllText(gender));
             });
         }
         finally

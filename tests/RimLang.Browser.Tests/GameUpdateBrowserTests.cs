@@ -90,9 +90,14 @@ public sealed class GameUpdateBrowserTests
             Assert.Equal("перевод", File.ReadAllText(installed));
 
             await Button(second, "Проверить версию").ClickAsync();
-            await Expect(first.GetByRole(AriaRole.Status)).ToContainTextAsync("Установлена актуальная версия перевода.");
-            await Expect(second.GetByRole(AriaRole.Status)).ToContainTextAsync("Установлена актуальная версия перевода.");
+            await Expect(first.GetByRole(AriaRole.Status)).ToContainTextAsync("Сохранённая ревизия перевода совпадает с GitHub.");
+            await Expect(second.GetByRole(AriaRole.Status)).ToContainTextAsync("Сохранённая ревизия перевода совпадает с GitHub.");
             Assert.True(await second.Locator("body").EvaluateAsync<bool>("e => e.scrollWidth <= e.clientWidth + 1"));
+            await Button(second, "Переустановить перевод").ClickAsync();
+            await Expect(Button(first, "Подтвердить переустановку")).ToBeEnabledAsync();
+            Assert.Equal(2, source.Downloads);
+            await Button(first, "Отмена").ClickAsync();
+            await Expect(Button(second, "Подтвердить переустановку")).ToHaveCountAsync(0);
             source.CheckFails = true;
             await Button(first, "Проверить версию").ClickAsync();
             await Expect(second.GetByRole(AriaRole.Alert)).ToContainTextAsync("Не удалось проверить версию на GitHub.");

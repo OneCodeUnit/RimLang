@@ -68,6 +68,28 @@ public class CommentChangeFinderTests
     }
 
     [Fact]
+    public void CompareFolders_MarksMissingKeysUncertainOnlyInIncompleteScopes()
+    {
+        using var dir = new TempDirectory();
+        dir.WriteFile(ThingDef("current", "Items.xml"), Xml(("Both.label", "old"), ("OnlyOld.label", "old only")));
+        dir.WriteFile(ThingDef("new", "Items.xml"), Xml(("Both.label", "new"), ("OnlyNew.label", "new only")));
+        dir.WriteFile(ThingDef("current", "Broken.xml"), "<LanguageData><OnlyNew.label>");
+        dir.WriteFile(ThingDef("new", "Broken.xml"), "<LanguageData><OnlyOld.label>");
+        dir.WriteFile(Path.Combine("current", "1.6", "Languages", "Russian", "DefInjected", "HediffDef", "Injuries.xml"),
+            Xml(("Removed.label", "injury")));
+
+        CommentComparison result = CommentChangeFinder.CompareFolders(Scan(dir, "current"), Scan(dir, "new"));
+
+        Assert.Equal(2, result.BrokenFiles.Count);
+        var changes = result.Files.SelectMany(file => file.Changes).ToDictionary(change => change.Key);
+        Assert.Equal(CommentChangeKind.Changed, changes["Both.label"].Kind);
+        Assert.Equal(CommentChangeKind.Uncertain, changes["OnlyOld.label"].Kind);
+        Assert.Equal(CommentChangeKind.Uncertain, changes["OnlyNew.label"].Kind);
+        Assert.Equal(CommentChangeKind.Removed, changes["Removed.label"].Kind);
+        Assert.Equal(0, result.Count(CommentChangeKind.Added));
+    }
+
+    [Fact]
     public void CompareFiles_ComparesTwoFilesDirectly()
     {
         using var dir = new TempDirectory();

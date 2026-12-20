@@ -3,6 +3,8 @@ using System.Text;
 
 namespace RimLang.Core.Declension;
 
+public sealed class WordInfoRollbackException(string message, Exception innerException) : IOException(message, innerException);
+
 /// <summary>
 /// Файлы папки <c>Languages\{Язык}\WordInfo</c>: Case.txt, Plural.txt и Gender\*.txt.
 /// Новые слова дописываются в конец, по блокам «// ТипDef».
@@ -14,6 +16,8 @@ public static class WordInfoWriter
     public const string GenderFolderName = "Gender";
 
     private const string Separator = "; ";
+
+    private sealed record OpenFile(string Path, string Text, FileStream Stream, bool Created, long OriginalLength);
 
     /// <summary>
     /// Папка WordInfo, куда пишутся файлы: в модуле Common, если он есть, иначе в Languages в корне мода.
@@ -72,28 +76,34 @@ public static class WordInfoWriter
 
         var groups = declined.GroupBy(word => word.Entry.DefType).ToList();
 
-        AppendBlocks(Path.Combine(wordInfoPath, CaseFileName), groups, _ => true, FormatCaseLine, validateFile);
+        var blocks = new List<(string Path, string Text)>();
+        void AddBlocks(string path, Func<DeclinedWord, bool> include, Func<DeclinedWord, string> format)
+        {
+            string text = FormatBlocks(groups, include, format);
+            if (text.Length > 0)
+                blocks.Add((path, text));
+        }
 
-        AppendBlocks(Path.Combine(wordInfoPath, PluralFileName), groups,
+        AddBlocks(Path.Combine(wordInfoPath, CaseFileName), _ => true, FormatCaseLine);
+
+        AddBlocks(Path.Combine(wordInfoPath, PluralFileName),
             word => !string.IsNullOrEmpty(word.Forms!.Plural?.Nominative),
-            word => word.Entry.Word + Separator + word.Forms!.Plural!.Nominative, validateFile);
+            word => word.Entry.Word + Separator + word.Forms!.Plural!.Nominative);
 
         foreach (Gender gender in Enum.GetValues<Gender>())
         {
-            AppendBlocks(Path.Combine(wordInfoPath, GenderFolderName, gender + ".txt"), groups,
-                word => word.Gender == gender,
-                word => word.Entry.Word, validateFile);
+            AddBlocks(Path.Combine(wordInfoPath, GenderFolderName, gender + ".txt"),
+                word => word.Gender == gender, word => word.Entry.Word);
         }
 
+        AppendAll(blocks, validateFile);
         return declined.Count;
     }
 
-    private static void AppendBlocks(
-        string filePath,
+    private static string FormatBlocks(
         IEnumerable<IGrouping<string, DeclinedWord>> groups,
         Func<DeclinedWord, bool> include,
-        Func<DeclinedWord, string> format,
-        Action<string>? validateFile)
+        Func<DeclinedWord, string> format)
     {
         var text = new StringBuilder();
 
@@ -109,25 +119,85 @@ public static class WordInfoWriter
             text.Append("\r\n");
         }
 
-        if (text.Length == 0)
-            return;
-
-        validateFile?.Invoke(filePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
-        validateFile?.Invoke(filePath);
-
-        // Если файл кончается не переводом строки, новый блок начнётся с новой строки.
-        if (File.Exists(filePath) && new FileInfo(filePath).Length > 0 && !EndsWithNewLine(filePath))
-            text.Insert(0, "\r\n");
-
-        // Преамбула (BOM) пишется только в новый файл: к существующему дописывается текст без неё.
-        File.AppendAllText(filePath, text.ToString(), TranslationFileWriter.Utf8WithBom);
+        return text.ToString();
     }
 
-    private static bool EndsWithNewLine(string filePath)
+    private static void AppendAll(IReadOnlyList<(string Path, string Text)> blocks, Action<string>? validateFile)
     {
-        using FileStream stream = File.OpenRead(filePath);
-        stream.Seek(-1, SeekOrigin.End);
-        return stream.ReadByte() == '\n';
+        var files = new List<OpenFile>(blocks.Count);
+        try
+        {
+            // Сначала открываем весь набор для записи, удерживая дескрипторы до завершения или отката.
+            foreach ((string path, string text) in blocks)
+            {
+                validateFile?.Invoke(path);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                validateFile?.Invoke(path);
+                bool created = !File.Exists(path);
+                var stream = new FileStream(path, created ? FileMode.CreateNew : FileMode.Open,
+                    FileAccess.ReadWrite, FileShare.None, bufferSize: 1);
+                try
+                {
+                    files.Add(new OpenFile(path, text, stream, created, stream.Length));
+                }
+                catch
+                {
+                    stream.Dispose();
+                    throw;
+                }
+            }
+
+            foreach (OpenFile file in files)
+            {
+                validateFile?.Invoke(file.Path);
+                FileStream stream = file.Stream;
+                bool needsNewLine = false;
+                if (file.OriginalLength > 0)
+                {
+                    stream.Position = file.OriginalLength - 1;
+                    needsNewLine = stream.ReadByte() != '\n';
+                }
+                using (var writer = new StreamWriter(stream, TranslationFileWriter.Utf8WithBom, leaveOpen: true))
+                {
+                    if (needsNewLine)
+                        writer.Write("\r\n");
+                    writer.Write(file.Text);
+                }
+                stream.Flush(flushToDisk: true);
+            }
+        }
+        catch (Exception error)
+        {
+            var unrecovered = new List<string>();
+            foreach (OpenFile file in Enumerable.Reverse(files))
+            {
+                try
+                {
+                    if (file.Stream.Length > file.OriginalLength)
+                    {
+                        file.Stream.SetLength(file.OriginalLength);
+                        file.Stream.Flush(flushToDisk: true);
+                    }
+                    if (file.Created)
+                    {
+                        file.Stream.Dispose();
+                        validateFile?.Invoke(file.Path);
+                        File.Delete(file.Path);
+                    }
+                }
+                catch (Exception rollbackError) when (rollbackError is IOException or UnauthorizedAccessException)
+                {
+                    unrecovered.Add(file.Path);
+                }
+            }
+            if (unrecovered.Count > 0)
+                throw new WordInfoRollbackException($"Не удалось восстановить исходное состояние WordInfo. Проверьте файлы: {string.Join(", ", unrecovered)}.", error);
+            throw;
+        }
+        finally
+        {
+            foreach (OpenFile file in files)
+                file.Stream.Dispose();
+        }
     }
 }

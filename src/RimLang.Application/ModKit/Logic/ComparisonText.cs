@@ -23,6 +23,7 @@ public static class ComparisonText
     {
         CommentChangeKind.Changed => "изменён",
         CommentChangeKind.Added => "новый",
+        CommentChangeKind.Uncertain => "не определено",
         _ => "удалён"
     };
 
@@ -59,8 +60,11 @@ public static class ComparisonText
     {
         int Count(CommentChangeKind kind) => files.Sum(file => file.Changes.Count(change => change.Kind == kind));
 
-        return $"Файлов с изменениями: {files.Count} · изменено {Count(CommentChangeKind.Changed)} · " +
+        int uncertain = Count(CommentChangeKind.Uncertain);
+        string fileLabel = uncertain == 0 ? "Файлов с изменениями" : "Файлов с результатами";
+        string summary = $"{fileLabel}: {files.Count} · изменено {Count(CommentChangeKind.Changed)} · " +
             $"новых {Count(CommentChangeKind.Added)} · удалено {Count(CommentChangeKind.Removed)}";
+        return uncertain == 0 ? summary : $"{summary} · не определено {uncertain}";
     }
 
     /// <summary>Отчёт: по каждому файлу заголовок и строки «ключ, было, стало, тип» через табуляцию.</summary>
@@ -70,7 +74,11 @@ public static class ComparisonText
         WriteCommentReport(writer, title, files);
     }
 
-    public static void WriteCommentReport(TextWriter writer, string title, IEnumerable<FileCommentChanges> files)
+    public static void WriteCommentReport(TextWriter writer, string title, IEnumerable<FileCommentChanges> files) =>
+        WriteCommentReport(writer, title, files, []);
+
+    public static void WriteCommentReport(TextWriter writer, string title, IEnumerable<FileCommentChanges> files,
+        IReadOnlyList<(string FilePath, string Error)> brokenFiles)
     {
         var builder = new StringBuilder();
         builder.AppendLine(title);
@@ -82,6 +90,14 @@ public static class ComparisonText
             builder.AppendLine("Ключ\tБыло\tСтало\tТип");
             foreach (CommentChangeRow row in Rows(file))
                 builder.AppendLine($"{row.Key}\t{row.OldText}\t{row.NewText}\t{row.KindText}");
+        }
+
+        if (brokenFiles.Count > 0)
+        {
+            builder.AppendLine();
+            builder.AppendLine($"Ошибки чтения ({brokenFiles.Count})");
+            foreach (var entry in brokenFiles)
+                builder.AppendLine($"{entry.FilePath}\t{OneLine(entry.Error)}");
         }
 
         writer.Write(builder.ToString());

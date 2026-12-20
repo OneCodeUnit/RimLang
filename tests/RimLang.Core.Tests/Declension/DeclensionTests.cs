@@ -118,6 +118,27 @@ public class DeclensionTests
     }
 
     [Fact]
+    public void Append_RestoresOriginalBytesAndRemovesNewFilesIfALaterWriteFails()
+    {
+        using var dir = new TempDirectory();
+        string casePath = dir.WriteFile("Case.txt", "﻿старое; а; б; в; г; д");
+        byte[] before = File.ReadAllBytes(casePath);
+        string femalePath = Path.Combine(dir.Path, "Gender", "Female.txt");
+        int checks = 0;
+        DeclinedWord[] words = [new(new WordEntry("винтовка", "ThingDef"), Gender.Female, Forms("винтовки", "винтовки"))];
+
+        Assert.Throws<IOException>(() => WordInfoWriter.Append(dir.Path, words, path =>
+        {
+            if (path == femalePath && ++checks == 3)
+                throw new IOException("Сбой перед записью рода.");
+        }));
+
+        Assert.Equal(before, File.ReadAllBytes(casePath));
+        Assert.False(File.Exists(Path.Combine(dir.Path, "Plural.txt")));
+        Assert.False(File.Exists(femalePath));
+    }
+
+    [Fact]
     public void FindFolder_PrefersCommonModule()
     {
         using var dir = new TempDirectory();
