@@ -1,77 +1,22 @@
 name: CI
-
 on:
   push:
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  test:
-    name: Build and test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-      - name: Restore
-        run: dotnet restore RimLang.slnx
-      - name: Build
-        run: dotnet build RimLang.slnx --configuration Release --no-restore
-      - name: Test
-        run: dotnet test RimLang.slnx --configuration Release --no-build
-      - name: Build browser tests
-        run: dotnet build tests/RimLang.Browser.Tests/RimLang.Browser.Tests.csproj --configuration Release
-      - name: Install Chromium and Firefox and Linux dependencies
-        if: runner.os == 'Linux'
-        shell: pwsh
-        run: ./tests/RimLang.Browser.Tests/bin/Release/net11.0/playwright.ps1 install --with-deps --only-shell chromium firefox
-      - name: Install Chromium and Firefox
-        if: runner.os != 'Linux'
-        shell: pwsh
-        run: ./tests/RimLang.Browser.Tests/bin/Release/net11.0/playwright.ps1 install --only-shell chromium firefox
-      - name: Test in Chromium
-        run: dotnet test tests/RimLang.Browser.Tests/RimLang.Browser.Tests.csproj --configuration Release --no-build
-      - name: Test in Firefox
-        env:
-          RIMLANG_BROWSER: firefox
-        run: dotnet test tests/RimLang.Browser.Tests -c Release --no-build
-      - name: Test in Safari
-        if: runner.os == 'macOS'
-        env:
-          RIMLANG_BROWSER: safari
-        run: |
-          sudo safaridriver --enable
-          dotnet test tests/RimLang.Browser.Tests -c Release --no-build --filter FullyQualifiedName~SafariBrowserTests
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-  windows-package:
-    name: Package Windows x64
-    needs: test
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-      - name: Publish self-contained application
-        shell: pwsh
-        run: |
-          dotnet publish src/RimLang.Windows -c Release -r win-x64 --self-contained -o artifacts/RimLang-win-x64
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item -LiteralPath LICENSE -Destination artifacts/RimLang-win-x64
-      - uses: actions/upload-artifact@v7
-        with:
-          name: RimLang-win-x64
-          path: artifacts/RimLang-win-x64/
-          if-no-files-found: error
+jobs:
+  verify:
+    uses: OneCodeUnit/GitHubActions/.github/workflows/dotnet-desktop.yml@latest
+    with:
+      target: RimLang.slnx
+      project: src/RimLang.Windows
+      package: RimLang-win-x64

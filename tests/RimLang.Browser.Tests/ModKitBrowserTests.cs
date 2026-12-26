@@ -212,14 +212,15 @@ public partial class ModKitBrowserTests
 
     private static async Task RunBrowserAsync(ModKitWorkspace workspace, string settingsDirectory, Func<IPage, Task> test)
     {
-        await using LocalWebHost host = await LocalWebHost.StartAsync(configureServices: services =>
+        using var certificate = TestBrowser.CreateCertificate();
+        await using LocalWebHost host = await LocalWebHost.StartAsync(loopbackCertificate: certificate, configureServices: services =>
         {
             services.AddSingleton(_ => new ApplicationComposition(settingsDirectory));
             services.AddSingleton(workspace);
         });
         using IPlaywright playwright = await Playwright.CreateAsync();
         await using IBrowser browser = await TestBrowser.LaunchAsync(playwright);
-        await using IBrowserContext context = await browser.NewContextAsync(new() { ServiceWorkers = ServiceWorkerPolicy.Block });
+        await using IBrowserContext context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = certificate is not null, ServiceWorkers = ServiceWorkerPolicy.Block });
         string origin = host.Address.GetLeftPart(UriPartial.Authority);
         await context.RouteAsync("**/*", route => new Uri(route.Request.Url).GetLeftPart(UriPartial.Authority) == origin
             ? route.ContinueAsync() : route.AbortAsync());

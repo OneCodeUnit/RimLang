@@ -46,7 +46,8 @@ public class EncodingBrowserTests
 
         try
         {
-            await using LocalWebHost host = await LocalWebHost.StartAsync(
+            using var certificate = TestBrowser.CreateCertificate();
+            await using LocalWebHost host = await LocalWebHost.StartAsync(loopbackCertificate: certificate,
                 configureServices: services =>
                 {
                     services.AddSingleton(_ => new ApplicationComposition(Path.GetDirectoryName(settings)));
@@ -59,7 +60,7 @@ public class EncodingBrowserTests
                 await using IBrowserContext context = await browser.NewContextAsync(new()
                 {
                     Locale = "ru-RU",
-                    ServiceWorkers = ServiceWorkerPolicy.Block
+                    IgnoreHTTPSErrors = certificate is not null, ServiceWorkers = ServiceWorkerPolicy.Block
                 });
                 var nonLocal = new ConcurrentBag<string>();
                 string origin = host.Address.GetLeftPart(UriPartial.Authority);

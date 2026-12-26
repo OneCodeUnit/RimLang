@@ -4,6 +4,10 @@ namespace RimLang.Browser.Tests;
 
 internal static class TestBrowser
 {
+    // WebKit requires HTTPS for the secure login cookie on loopback.
+    public static System.Security.Cryptography.X509Certificates.X509Certificate2? CreateCertificate() =>
+        Environment.GetEnvironmentVariable("RIMLANG_BROWSER") == "webkit" ? LoopbackCertificate.Create() : null;
+
     public static Task<IBrowser> LaunchAsync(IPlaywright playwright) =>
         Environment.GetEnvironmentVariable("RIMLANG_BROWSER") switch
         {
@@ -13,7 +17,8 @@ internal static class TestBrowser
                 Args = ["--disable-background-networking", "--no-proxy-server"]
             }),
             "firefox" => playwright.Firefox.LaunchAsync(),
-            _ => throw new InvalidOperationException("Для Playwright задайте RIMLANG_BROWSER=chromium или firefox.")
+            "webkit" => playwright.Webkit.LaunchAsync(),
+            _ => throw new InvalidOperationException("Для Playwright задайте RIMLANG_BROWSER=chromium, firefox или webkit.")
         };
 
     public static async Task FillAsync(ILocator input, string value)

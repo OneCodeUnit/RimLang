@@ -3,7 +3,10 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+    ignore:
+      - dependency-name: "OneCodeUnit/GitHubActions"
+      - dependency-name: "OneCodeUnit/GitHubActions/.github/workflows/*"
     groups:
       github-actions:
         patterns:
