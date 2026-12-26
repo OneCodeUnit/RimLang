@@ -60,14 +60,13 @@ public static class FolderTextComparer
         IReadOnlyList<TranslationFileInfo> oldFiles,
         IReadOnlyList<TranslationFileInfo> newFiles, Action<string>? validateFile = null)
     {
-        Dictionary<string, TranslationFileInfo> oldByPath = ByPath(oldFiles);
-        Dictionary<string, TranslationFileInfo> newByPath = ByPath(newFiles);
+        var oldByPath = oldFiles.ToLookup(file => file.RelativePath, StringComparer.OrdinalIgnoreCase);
+        var newByPath = newFiles.ToLookup(file => file.RelativePath, StringComparer.OrdinalIgnoreCase);
 
-        return oldByPath.Keys
-            .Union(newByPath.Keys, StringComparer.OrdinalIgnoreCase)
+        return oldByPath.Select(group => group.Key)
+            .Union(newByPath.Select(group => group.Key), StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase)
-            .Select(path => ComparePair(
-                path, oldByPath.GetValueOrDefault(path)?.FullPath, newByPath.GetValueOrDefault(path)?.FullPath, validateFile))
+            .Select(path => CompareGroup(path, oldByPath[path], newByPath[path], validateFile))
             .ToList();
     }
 
@@ -134,11 +133,22 @@ public static class FolderTextComparer
         .Select(entry => new TextEntry(entry.Key, entry.Value, CommentText.Normalize(entry.Comment)))
         .ToList();
 
-    private static Dictionary<string, TranslationFileInfo> ByPath(IEnumerable<TranslationFileInfo> files)
+    private static FilePairComparison CompareGroup(string path, IEnumerable<TranslationFileInfo> oldFiles,
+        IEnumerable<TranslationFileInfo> newFiles, Action<string>? validateFile)
     {
-        var result = new Dictionary<string, TranslationFileInfo>(StringComparer.OrdinalIgnoreCase);
-        foreach (TranslationFileInfo file in files)
-            result.TryAdd(file.RelativePath, file);
-        return result;
+        bool oldConflict = oldFiles.Count() > 1;
+        bool newConflict = newFiles.Count() > 1;
+        if (!oldConflict && !newConflict)
+            return ComparePair(path, oldFiles.SingleOrDefault()?.FullPath, newFiles.SingleOrDefault()?.FullPath, validateFile);
+
+        var files = oldConflict && newConflict ? oldFiles.Concat(newFiles) : oldConflict ? oldFiles : newFiles;
+        string[] conflicts = files
+            .Select(file => file.RelativePath)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        string where = oldConflict && newConflict ? "в обоих модулях" : oldConflict ? "в первом модуле" : "во втором модуле";
+        return new FilePairComparison(conflicts[0], FilePairState.Failed, 0, [], [],
+            $"Неоднозначные пути {where} без учёта регистра: {string.Join(", ", conflicts)}.");
     }
 }

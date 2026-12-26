@@ -1,9 +1,11 @@
 using RimLang.Core.Processing;
 using RimLang.Core.Processors;
 using RimLang.Core.Tests.Helpers;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace RimLang.Core.Tests.Processors;
 
@@ -106,6 +108,51 @@ public class EncodingFixerTests
         Assert.Equal(FileStatus.Changed, result.Status);
         Assert.Contains("CRLF", result.Message);
         Assert.Equal(before, File.ReadAllBytes(file));
+    }
+
+    [Theory]
+    [InlineData("FFFE00003C000000780000002F0000003E000000")]
+    [InlineData("0000FEFF0000003C000000780000002F0000003E")]
+    [InlineData("EFBBBF3C783EFF3C2F783E0A")]
+    [InlineData("EFBBBFFF")]
+    [InlineData("FFFE3C0078")]
+    [InlineData("FEFF003C00")]
+    public void Process_UnsupportedOrDamagedBomFile_FailsWithoutWriting(string hex)
+    {
+        using var dir = new TempDirectory();
+        string file = Path.Combine(dir.Path, "bad.xml");
+        byte[] bytes = Convert.FromHexString(hex);
+        File.WriteAllBytes(file, bytes);
+
+        foreach (bool preview in new[] { true, false })
+        {
+            var fixer = new EncodingFixer { PreviewOnly = preview };
+            FileResult result = fixer.Process(file, _ => { });
+            Assert.Equal(FileStatus.Failed, result.Status);
+            Assert.Equal(bytes, File.ReadAllBytes(file));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Process_ContinuesWithValidUtf16AfterDamagedFile(bool bigEndian)
+    {
+        using var dir = new TempDirectory();
+        string bad = Path.Combine(dir.Path, "bad.xml");
+        File.WriteAllBytes(bad, [.. Utf8Bom, 0xFF]);
+        string good = Path.Combine(dir.Path, "good.xml");
+        File.WriteAllText(good, "<x>Я\n🌍</x>", bigEndian ? Encoding.BigEndianUnicode : Encoding.Unicode);
+        var fixer = new EncodingFixer();
+        var runner = new FileBatchRunner { MaxDegreeOfParallelism = 1 };
+
+        var results = await runner.RunAsync([bad, good], fixer.Process);
+
+        Assert.Equal(FileStatus.Failed, results[0].Status);
+        Assert.Equal(FileStatus.Changed, results[1].Status);
+        byte[] expected = [.. Utf8Bom, .. Encoding.UTF8.GetBytes("<x>Я\r\n🌍</x>")];
+        Assert.Equal(expected, File.ReadAllBytes(good));
+        Assert.Equal(FileStatus.Unchanged, fixer.Process(good).Status);
     }
 
     [Fact]

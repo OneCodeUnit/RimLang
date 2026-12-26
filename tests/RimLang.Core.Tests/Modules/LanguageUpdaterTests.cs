@@ -199,7 +199,7 @@ public class LanguageUpdaterTests
     {
         using var dir = new TempDirectory();
         string game = CreateGame(dir, "Core");
-        var github = new FakeGitHubService { Archive = CreateArchive("Core", "Biotech") };
+        var github = new FakeGitHubService { Archive = CreateArchive("Core", "Biotech", "Hardcore") };
         var sut = new LanguageUpdater(github);
         await sut.DownloadUpdateAsync(Repo);
 
@@ -207,5 +207,6 @@ public class LanguageUpdaterTests
 
         Assert.True(result.IsSuccess);
         Assert.Contains("Не найден модуль \"Biotech\"", result.Message);
+        Assert.Contains("Не найден модуль \"Hardcore\"", result.Message);
     }
 }

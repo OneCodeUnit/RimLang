@@ -48,9 +48,6 @@ internal sealed class GameTranslationFiles(Action<string>? afterModuleChanged)
             string[] matches = sourceFolders.Where(source => Path.GetFileName(source)
                 .Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
             if (matches.Length == 0)
-                matches = sourceFolders.Where(source => Path.GetFileName(source)
-                    .EndsWith(name, StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (matches.Length == 0)
                 continue;
             if (matches.Length != 1 || !usedSources.Add(matches[0]))
                 throw new InvalidDataException($"В архиве неоднозначно указан перевод модуля «{name}».");

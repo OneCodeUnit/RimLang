@@ -39,6 +39,31 @@ public class FolderTextComparerTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Compare_ReportsAmbiguousPathsRegardlessOfOrder(bool oldSide)
+    {
+        using var dir = new TempDirectory();
+        string first = dir.WriteFile("first.xml", "<LanguageData><A>1</A></LanguageData>");
+        string second = dir.WriteFile("second.xml", "<LanguageData><A>2</A></LanguageData>");
+        var upper = new TranslationFileInfo(first, "M", "Keyed", null, "Keyed/A.xml");
+        var lower = upper with { FullPath = second, RelativePath = "Keyed/a.xml" };
+
+        FilePairComparison Compare(TranslationFileInfo[] files) => Assert.Single(oldSide
+            ? FolderTextComparer.Compare(files, [upper])
+            : FolderTextComparer.Compare([upper], files));
+
+        var result = Compare([upper, lower]);
+        var reversed = Compare([lower, upper]);
+        Assert.Equal(FilePairState.Failed, result.State);
+        Assert.Equal(FilePairState.Failed, reversed.State);
+        Assert.Equal(result.RelativePath, reversed.RelativePath);
+        Assert.Equal(result.Error, reversed.Error);
+        Assert.Contains(upper.RelativePath, result.Error);
+        Assert.Contains(lower.RelativePath, result.Error);
+    }
+
+    [Theory]
     [InlineData(2, 1, 1, 1, 0)]
     [InlineData(1, 3, 1, 0, 2)]
     [InlineData(2, 2, 2, 0, 0)]

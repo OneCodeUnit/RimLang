@@ -183,6 +183,55 @@ public sealed class GameUpdateWorkspaceTests : IDisposable
         Assert.False(Directory.Exists(Path.GetDirectoryName(download)));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ModuleSuffixDoesNotMatchAnotherModule(bool dryRun, bool includeRoyalty)
+    {
+        var source = new TestSource
+        {
+            WriteArchive = destination =>
+            {
+                using var zip = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
+                using (var file = zip.CreateEntry("repo/Hardcore/Keyed/New.xml").Open())
+                    file.Write("<wrong/>"u8);
+                if (includeRoyalty)
+                {
+                    using var file = zip.CreateEntry("repo/royalty/Keyed/New.xml").Open();
+                    file.Write("<royalty/>"u8);
+                }
+            }
+        };
+        byte[] core = File.ReadAllBytes(_oldCore);
+        byte[] english = File.ReadAllBytes(_english);
+        var workspace = new GameUpdateWorkspace(_settings, source);
+        var state = workspace.Snapshot;
+        Assert.True(workspace.SaveOptions(state.Version, state.Options with { DryRun = dryRun }));
+        Assert.True(workspace.Check(workspace.Snapshot.Version));
+        Assert.True(workspace.Install((await FinishedAsync(workspace)).Version));
+        var result = await FinishedAsync(workspace);
+
+        if (includeRoyalty)
+        {
+            Assert.Equal(dryRun ? GameUpdateStatus.DryRun : GameUpdateStatus.Installed, result.Status);
+            Assert.Equal("Royalty", Assert.Single(result.Modules));
+        }
+        else
+            Assert.Equal(GameUpdateStatus.Failed, result.Status);
+
+        Assert.Equal(core, File.ReadAllBytes(_oldCore));
+        Assert.Equal(english, File.ReadAllBytes(_english));
+        Assert.False(File.Exists(InstalledFile(_oldCore)));
+        bool installed = includeRoyalty && !dryRun;
+        if (installed)
+            Assert.Equal("<royalty/>", File.ReadAllText(InstalledFile(_oldRoyalty)));
+        else
+            AssertOriginal();
+        Assert.Equal(installed ? NewSha : OldSha, new GameUpdateWorkspace(_settings, source).Snapshot.InstalledRevision);
+    }
+
     [Fact]
     public async Task FailureAfterFirstModuleRollsBackAndRetryInstallsThenDeletes()
     {

@@ -57,6 +57,25 @@ public class ComparisonTextTests
     }
 
     [Fact]
+    public void SameText_DescribesAmbiguousPathsAndIncludesThemInReport()
+    {
+        using var temp = new TempDirectory();
+        string path = Path.Combine(temp.Path, "report.txt");
+        var pair = Assert.Single(FolderTextComparer.Compare(
+            [new("first.xml", "1.5", "Keyed", null, "Keyed/A.xml"),
+             new("second.xml", "1.5", "Keyed", null, "Keyed/a.xml")], []));
+
+        string description = ComparisonText.Describe(pair, "1.5", "1.6");
+        ComparisonText.WriteTextReport(path, "Заголовок", [pair], "1.5", "1.6");
+        string report = File.ReadAllText(path);
+        foreach (string name in new[] { "Keyed/A.xml", "Keyed/a.xml" })
+        {
+            Assert.Contains(name, description);
+            Assert.Contains(name, report);
+        }
+    }
+
+    [Fact]
     public void SameText_SummarizeDescribeAndReport()
     {
         FilePairComparison[] pairs =

@@ -104,7 +104,7 @@ public class LanguageUpdater : ILanguageUpdater
 
             foreach (string module in modules)
             {
-                if (!directory.EndsWith(module, comparison))
+                if (!Path.GetFileName(directory).Equals(module, comparison))
                     continue;
 
                 if (!dryRun)

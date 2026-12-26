@@ -17,6 +17,8 @@ public partial class EncodingFixer : IFileProcessor
         encoderShouldEmitUTF8Identifier: false,
         throwOnInvalidBytes: true);
 
+    private static readonly Encoding StrictUtf16 = new UnicodeEncoding(false, true, throwOnInvalidBytes: true);
+    private static readonly Encoding StrictUtf16Be = new UnicodeEncoding(true, true, throwOnInvalidBytes: true);
     private static readonly Encoding Windows1251 = GetWindows1251();
 
     /// <summary>
@@ -50,7 +52,19 @@ public partial class EncodingFixer : IFileProcessor
             return FileResult.Failed(filePath, $"Не удалось прочитать файл: {exception.Message}");
         }
 
-        (string text, string encodingName) = Decode(bytes);
+        // BOM UTF-32 LE начинается с тех же двух байтов, что и BOM UTF-16 LE.
+        if (bytes.AsSpan().StartsWith(Encoding.UTF32.Preamble) || bytes is [0x00, 0x00, 0xFE, 0xFF, ..])
+            return FileResult.Failed(filePath, "Кодировка UTF-32 не поддерживается. Файл оставлен без изменений.");
+
+        string text, encodingName;
+        try
+        {
+            (text, encodingName) = Decode(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            return FileResult.Failed(filePath, "Содержимое файла не соответствует кодировке, указанной в BOM.");
+        }
         var changes = new List<string>();
 
         if (encodingName != "UTF-8 BOM")
@@ -109,13 +123,13 @@ public partial class EncodingFixer : IFileProcessor
     private static (string Text, string EncodingName) Decode(byte[] bytes)
     {
         if (bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble))
-            return (Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3), "UTF-8 BOM");
+            return (StrictUtf8.GetString(bytes, 3, bytes.Length - 3), "UTF-8 BOM");
 
         if (bytes.AsSpan().StartsWith(Encoding.Unicode.Preamble))
-            return (Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2), "UTF-16");
+            return (StrictUtf16.GetString(bytes, 2, bytes.Length - 2), "UTF-16");
 
         if (bytes.AsSpan().StartsWith(Encoding.BigEndianUnicode.Preamble))
-            return (Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2), "UTF-16 BE");
+            return (StrictUtf16Be.GetString(bytes, 2, bytes.Length - 2), "UTF-16 BE");
 
         try
         {
