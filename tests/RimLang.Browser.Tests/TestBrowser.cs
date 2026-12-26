@@ -13,7 +13,8 @@ internal static class TestBrowser
                 Args = ["--disable-background-networking", "--no-proxy-server"]
             }),
             "firefox" => playwright.Firefox.LaunchAsync(),
-            _ => throw new InvalidOperationException("Для Playwright задайте RIMLANG_BROWSER=chromium или firefox.")
+            "webkit" => playwright.Webkit.LaunchAsync(),
+            _ => throw new InvalidOperationException("Для Playwright задайте RIMLANG_BROWSER=chromium, firefox или webkit.")
         };
 
     public static async Task FillAsync(ILocator input, string value)

@@ -12,16 +12,17 @@ dotnet build RimLang.slnx --configuration Release --no-restore
 dotnet test RimLang.slnx --configuration Release --no-build
 ```
 
-Для браузерных тестов Chromium и Firefox установите PowerShell 7 и запустите:
+Для браузерных тестов Chromium, Firefox и WebKit установите PowerShell 7 и запустите:
 
 ```sh
 dotnet build tests/RimLang.Browser.Tests/RimLang.Browser.Tests.csproj --configuration Release
-pwsh tests/RimLang.Browser.Tests/bin/Release/net11.0/playwright.ps1 install --only-shell chromium firefox
+pwsh tests/RimLang.Browser.Tests/bin/Release/net11.0/playwright.ps1 install --only-shell chromium firefox webkit
 dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER=chromium
 dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER=firefox
+dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER=webkit
 ```
 
-На Linux добавьте к команде установки браузеров `--with-deps`. По умолчанию Playwright запускает Chromium. CI проверяет оба браузера на Windows, macOS и Ubuntu.
+На Linux добавьте к команде установки браузеров `--with-deps`. По умолчанию Playwright запускает Chromium.
 
 На macOS в графическом сеансе разрешите автоматизацию Safari командой `safaridriver --enable`. После сборки браузерных тестов выполните отдельную проверку через Selenium и системный SafariDriver.
 
@@ -29,7 +30,7 @@ dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER
 dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER=safari --filter FullyQualifiedName~SafariBrowserTests
 ```
 
-В Safari CI через [локальный HTTPS](docs/local-host.md#локальный-доступ) проверяет вход, выбор папки, предпросмотр и запись XML. После успеха всех прогонов CI собирает автономный артефакт `RimLang-win-x64`.
+Safari доступен для локальной проверки. CI проверяет решение на трёх ОС, затем на Windows проверяет запуск пакета и выполняет тесты интерфейса в Chromium, Firefox и WebKit. Артефакт `RimLang-win-x64` хранится 14 дней.
 
 ## Запуск
 
