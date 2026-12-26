@@ -4,11 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "OneCodeUnit/GitHubActions"
+      - dependency-name: "OneCodeUnit/GitHubActions/.github/workflows/*"
     groups:
-      shared-workflows:
-        patterns:
-          - "OneCodeUnit/GitHubActions"
-          - "OneCodeUnit/GitHubActions/.github/workflows/*"
       github-actions:
         patterns:
           - "*"
