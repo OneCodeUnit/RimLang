@@ -4,6 +4,10 @@ namespace RimLang.Browser.Tests;
 
 internal static class TestBrowser
 {
+    // WebKit requires HTTPS for the secure login cookie on loopback.
+    public static System.Security.Cryptography.X509Certificates.X509Certificate2? CreateCertificate() =>
+        Environment.GetEnvironmentVariable("RIMLANG_BROWSER") == "webkit" ? LoopbackCertificate.Create() : null;
+
     public static Task<IBrowser> LaunchAsync(IPlaywright playwright) =>
         Environment.GetEnvironmentVariable("RIMLANG_BROWSER") switch
         {

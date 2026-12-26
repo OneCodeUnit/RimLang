@@ -29,14 +29,15 @@ public sealed class GameUpdateBrowserTests
         var workspace = new GameUpdateWorkspace(settings, source);
         try
         {
-            await using LocalWebHost host = await LocalWebHost.StartAsync(configureServices: services =>
+            using var certificate = TestBrowser.CreateCertificate();
+            await using LocalWebHost host = await LocalWebHost.StartAsync(loopbackCertificate: certificate, configureServices: services =>
             {
                 services.AddSingleton(workspace);
                 services.AddSingleton(new ModKitWorkspace(Path.Combine(root, "settings", "modkit.json")));
             });
             using IPlaywright playwright = await Playwright.CreateAsync();
             await using IBrowser browser = await TestBrowser.LaunchAsync(playwright);
-            await using IBrowserContext context = await browser.NewContextAsync(new() { ServiceWorkers = ServiceWorkerPolicy.Block });
+            await using IBrowserContext context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = certificate is not null, ServiceWorkers = ServiceWorkerPolicy.Block });
             string origin = host.Address.GetLeftPart(UriPartial.Authority);
             await context.RouteAsync("**/*", route => new Uri(route.Request.Url).GetLeftPart(UriPartial.Authority) == origin
                 ? route.ContinueAsync() : route.AbortAsync());
