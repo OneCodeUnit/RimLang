@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   verify:
-    uses: OneCodeUnit/GitHubActions/.github/workflows/dotnet-desktop.yml@latest
+    name: CI
+    uses: OneCodeUnit/GitHubActions/.github/workflows/dotnet-desktop.yml@831ab99386fb10988fa8e0084799769318fc29bf
     with:
       target: RimLang.slnx
       project: src/RimLang.Windows
