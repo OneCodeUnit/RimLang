@@ -16,7 +16,10 @@ internal static class TestBrowser
                 Channel = Environment.GetEnvironmentVariable("RIMLANG_CHROMIUM_CHANNEL"),
                 Args = ["--disable-background-networking", "--no-proxy-server"]
             }),
-            "firefox" => playwright.Firefox.LaunchAsync(),
+            "firefox" => playwright.Firefox.LaunchAsync(new()
+            {
+                FirefoxUserPrefs = new Dictionary<string, object> { ["network.proxy.type"] = 0 }
+            }),
             "webkit" => playwright.Webkit.LaunchAsync(),
             _ => throw new InvalidOperationException("Для Playwright задайте RIMLANG_BROWSER=chromium, firefox или webkit.")
         };
