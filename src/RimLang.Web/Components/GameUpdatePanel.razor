@@ -42,7 +42,7 @@
     <label class="tool-option">
         <input type="checkbox" checked="@_draft.DryRun" disabled="@(!Enabled)"
                @onchange="args => _draft = _draft with { DryRun = args.Value is true }" />
-        Пробный запуск (dry-run)
+        Пробный запуск (без записи)
     </label>
     @if (Dirty)
     {
