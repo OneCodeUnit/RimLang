@@ -2,12 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/RimLang.Application/RimLang.Application.csproj" />
     <Project Path="src/RimLang.Core/RimLang.Core.csproj" />
-    <Project Path="src/RimLang.PluginSdk/RimLang.PluginSdk.csproj" />
     <Project Path="src/RimLang.Web/RimLang.Web.csproj" />
     <Project Path="src/RimLang.Windows/RimLang.Windows.csproj" />
-  </Folder>
-  <Folder Name="/examples/">
-    <Project Path="examples/RimLang.XmlOverview/RimLang.XmlOverview.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/RimLang.Baseline.Tests/RimLang.Baseline.Tests.csproj" />
@@ -15,9 +11,5 @@
     <Project Path="tests/RimLang.ModKit.Tests/RimLang.ModKit.Tests.csproj" />
     <Project Path="tests/RimLang.UpdateGameText.Tests/RimLang.UpdateGameText.Tests.csproj" />
     <Project Path="tests/RimLang.Web.Tests/RimLang.Web.Tests.csproj" />
-  </Folder>
-  <Folder Name="/tests/Fixtures/">
-    <Project Path="tests/Fixtures/RimLang.DependentPlugin/RimLang.DependentPlugin.csproj" />
-    <Project Path="tests/Fixtures/RimLang.PluginTestHost/RimLang.PluginTestHost.csproj" />
   </Folder>
 </Solution>

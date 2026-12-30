@@ -1,6 +1,6 @@
 # Бизнес-логика RimLang
 
-Документ описывает поведение текущей реализации с точки зрения пользователя: какие данные принимает RimLang, какие решения принимает и что сохраняет. Подробные инструкции приведены в [ModKit](modkit.md), [описании перевода игры](game-update.md), [настройках](settings.md) и [документации расширений](plugins.md).
+Документ описывает поведение текущей реализации с точки зрения пользователя: какие данные принимает RimLang, какие решения принимает и что сохраняет. Подробные инструкции приведены в [ModKit](modkit.md), [описании перевода игры](game-update.md) и [настройках](settings.md).
 
 ## Назначение и границы
 
@@ -14,7 +14,6 @@ flowchart LR
     M --> C[Обработка и сравнение XML]
     C --> MOD[(Файлы мода)]
     M --> MOR[Морфер: квота и формы слов]
-    M --> PL[Включённые расширения]
     G --> GH[GitHub: ревизия и архив]
     G --> GAME[(Файлы игры)]
     M --> MS[(modkit.json)]
@@ -159,20 +158,6 @@ flowchart TD
 
 Удаление — отдельный подтверждаемый сценарий: приложение показывает найденные модули, повторно проверяет список при выполнении, удаляет выбранный язык с резервным перемещением и очищает SHA. В dry-run удаление отключено. Сброс настроек также требует подтверждения и не удаляет файлы игры.
 
-## Расширения
-
-```mermaid
-flowchart LR
-    A[Модуль в папке plugins] --> B[Чтение манифеста и диагностика]
-    B --> C[Пользователь включает модуль в текущем запуске]
-    C --> D[Хост строит форму по описанию операции]
-    D --> E[Проверка полей и Validate модуля]
-    E --> F[ExecuteAsync: прогресс, отмена, результат]
-    F --> G[Показ результата]
-```
-
-Внешний модуль выполняется с правами приложения и включается пользователем заново при каждом запуске. Ошибка одного модуля не должна закрывать доступ к остальным операциям. Контракт, манифест и пример приведены в [документации расширений](plugins.md).
-
 ## Основные точки реализации и проверки
 
 | Сценарий | Реализация | Примеры проверок |
@@ -181,6 +166,5 @@ flowchart LR
 | Сравнения | [рабочая область сравнений](../src/RimLang.Application/ModKit/Logic/ModKitWorkspace.Comparison.cs), [комментарии](../src/RimLang.Core/Comparison/CommentChangeFinder.cs), [текст](../src/RimLang.Core/Comparison/FolderTextComparer.cs) | [CommentChangeFinderTests](../tests/RimLang.Core.Tests/Comparison/CommentChangeFinderTests.cs), [FolderTextComparerTests](../tests/RimLang.Core.Tests/Comparison/FolderTextComparerTests.cs) |
 | Склонения | [рабочая область склонений](../src/RimLang.Application/ModKit/Logic/ModKitWorkspace.Declension.cs), [запись WordInfo](../src/RimLang.Core/Declension/WordInfoWriter.cs) | [ModKitDeclensionTests](../tests/RimLang.Web.Tests/ModKitDeclensionTests.cs), [DeclensionTests](../tests/RimLang.Core.Tests/Declension/DeclensionTests.cs) |
 | Перевод игры | [GameUpdateWorkspace](../src/RimLang.Application/UpdateGameText/Logic/GameUpdateWorkspace.cs), [GameTranslationFiles](../src/RimLang.Application/UpdateGameText/Logic/GameTranslationFiles.cs) | [GameUpdateWorkspaceTests](../tests/RimLang.UpdateGameText.Tests/GameUpdateWorkspaceTests.cs), [GameUpdateBrowserTests](../tests/RimLang.Browser.Tests/GameUpdateBrowserTests.cs) |
-| Расширения | [каталог модулей](../src/RimLang.Application/Plugins/PluginCatalog.cs), [контракт SDK](../src/RimLang.PluginSdk/Operation.cs) | [PluginOperationTests](../tests/RimLang.Baseline.Tests/PluginOperationTests.cs), [браузерные проверки](../tests/RimLang.Browser.Tests/ModKitBrowserTests.Plugins.cs) |
 
 Диаграммы отражают сценарии веб-интерфейса и текущие файлы рабочего дерева. Тесты в таблице указаны как точки входа для дальнейшего изучения, а не как свидетельство их запуска при подготовке документа.

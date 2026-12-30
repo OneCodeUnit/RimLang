@@ -27,7 +27,6 @@ public partial class Home : IAsyncDisposable
     private ModKitSnapshot _snapshot = null!;
     private GameUpdateSnapshot _gameSnapshot = null!;
     private const string GameUpdateId = "game-update";
-    private const string PluginsId = "plugins";
     private string? _sectionId;
     private string? _message;
     private bool _dialogOpen;
@@ -101,14 +100,9 @@ public partial class Home : IAsyncDisposable
 
     private void ChooseTool(string toolId)
     {
-        if (toolId is GameUpdateId or PluginsId)
+        if (toolId == GameUpdateId)
         {
             _sectionId = toolId;
-            if (toolId == PluginsId && !_snapshot.PluginOperations.Scanned && CanSelect)
-            {
-                Workspace.RefreshPlugins(_snapshot.Version);
-                RefreshSnapshot();
-            }
             return;
         }
 
@@ -121,9 +115,6 @@ public partial class Home : IAsyncDisposable
 
     private async Task<string?> SelectGamePathAsync(string initialDirectory) =>
         (await PickPathAsync("Выбор папки RimWorld", PathPickerMode.Directory, initialDirectory))?.FullPath;
-
-    private async Task<string?> SelectPluginPathAsync(string label, PathPickerMode mode, string directory) =>
-        (await PickPathAsync(label, mode, directory))?.FullPath;
 
     private void SelectMobileTool(ChangeEventArgs args)
     {

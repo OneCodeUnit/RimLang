@@ -1,8 +1,0 @@
-{
-  "id": "xml-overview",
-  "name": "Сводка XML",
-  "version": "1.0.0",
-  "sdkVersion": 1,
-  "assembly": "RimLang.XmlOverview.dll",
-  "entryType": "RimLang.XmlOverview.XmlOverviewOperation"
-}

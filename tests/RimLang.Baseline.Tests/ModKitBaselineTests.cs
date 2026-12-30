@@ -1,3 +1,4 @@
+using RimLang.Application.Files;
 using RimLang.Core.Comparison;
 using RimLang.Core.ModFiles;
 using RimLang.Core.Processing;
@@ -41,31 +42,50 @@ public class ModKitBaselineTests
     }
 
     [Theory]
-    [InlineData(true, FileStatus.Failed)]
-    [InlineData(false, FileStatus.Unchanged)]
-    public async Task Structure_ChecksMixedBatchWithoutChangingBytes(bool checkDeclaration, FileStatus withoutDeclaration)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Structure_ChecksMixedBatchWithoutChangingBytes(bool checkDeclaration)
     {
-        using var mod = new TemporaryDirectory();
-        byte[] valid = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LanguageData><A>текст</A></LanguageData>"u8.ToArray();
-        byte[] broken = "<LanguageData>\n<A>"u8.ToArray();
-        byte[] noDeclaration = "<LanguageData><A>текст</A></LanguageData>"u8.ToArray();
-        string validPath = WriteKeyedFile(mod.Path, "Valid.xml", valid);
-        string brokenPath = WriteKeyedFile(mod.Path, "Broken.xml", broken);
-        string noDeclarationPath = WriteKeyedFile(mod.Path, "NoDeclaration.xml", noDeclaration);
+        using var temp = new TemporaryDirectory();
+        string root = LocalPathPicker.ResolveDirectory(temp.Path);
+        string mod = Path.Combine(root, "Mod");
+        string languageFolder = Path.Combine("Languages", "Russian", "DefInjected", "IncidentDef");
+        string fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Structure", languageFolder);
+        string destination = Directory.CreateDirectory(Path.Combine(mod, languageFolder)).FullName;
+        foreach (string source in Directory.EnumerateFiles(fixtures, "*.xml"))
+            File.Copy(source, Path.Combine(destination, Path.GetFileName(source)));
 
-        IReadOnlyList<TranslationFileInfo> files = ModFolderScanner.Scan(mod.Path, "Russian");
-        var options = new Dictionary<string, bool> { [StructureTool.CheckDeclarationOption] = checkDeclaration };
-        var results = (await new StructureTool().RunAsync(files, options, false, null, default))
-            .ToDictionary(result => result.FilePath);
+        var workspace = new ModKitWorkspace(Path.Combine(root, "settings", "modkit.json"));
+        Assert.Null(workspace.SelectModFolder(mod, workspace.Snapshot.Version));
+        Assert.Equal("Russian", workspace.Snapshot.Language);
+        Assert.True(workspace.SelectTool("structure", workspace.Snapshot.Version));
+        Assert.True(workspace.Snapshot.CheckDeclaration);
+        if (!checkDeclaration)
+            Assert.True(workspace.SetCheckDeclaration(workspace.Snapshot.Version, false));
+        Assert.True(workspace.TryStart(workspace.Snapshot.Version, previewOnly: false));
+        await workspace.PrepareExitAsync(stopOperation: false).WaitAsync(TimeSpan.FromSeconds(15));
 
-        Assert.Equal(3, results.Count);
-        Assert.Equal(FileStatus.Unchanged, results[validPath].Status);
-        Assert.Equal(FileStatus.Failed, results[brokenPath].Status);
-        Assert.Contains("Битый XML, строка 2", results[brokenPath].Message);
-        Assert.Equal(withoutDeclaration, results[noDeclarationPath].Status);
-        Assert.Equal(valid, File.ReadAllBytes(validPath));
-        Assert.Equal(broken, File.ReadAllBytes(brokenPath));
-        Assert.Equal(noDeclaration, File.ReadAllBytes(noDeclarationPath));
+        Assert.Null(workspace.Snapshot.Error);
+        FileToolRun run = Assert.IsType<FileToolRun>(workspace.Snapshot.Run);
+        var results = run.Rows.ToDictionary(row => row.FullPath);
+        var valid = (FileStatus.Unchanged, "Ошибок нет");
+        var expected = new Dictionary<string, (FileStatus Status, string MessagePrefix)>
+        {
+            ["Incidents.xml"] = valid,
+            ["Incidents_BrokenXml.xml"] = (FileStatus.Failed, "Битый XML, строка 4:"),
+            ["Incidents_WrongRoot.xml"] = (FileStatus.Failed, "Не удалось найти корневой элемент 'LanguageData'"),
+            ["Incidents_EmptyLanguageData.xml"] = (FileStatus.Failed, "Корневой элемент 'LanguageData' не содержит дочерних элементов"),
+            ["Incidents_NoDeclaration.xml"] = checkDeclaration ? (FileStatus.Failed, "Нет декларации") : valid,
+            ["Incidents_WrongDeclaration.xml"] = checkDeclaration ? (FileStatus.Failed, "Неверная декларация: version=\"1.0\" encoding=\"utf-16\"") : valid
+        };
+        Assert.Equal(expected.Count, results.Count);
+        foreach (var (fileName, (status, messagePrefix)) in expected)
+        {
+            string path = Path.Combine(destination, fileName);
+            Assert.Equal(status, results[path].Status);
+            Assert.StartsWith(messagePrefix, results[path].Message);
+            Assert.Equal(File.ReadAllBytes(Path.Combine(fixtures, fileName)), File.ReadAllBytes(path));
+        }
     }
 
     [Fact]

@@ -10,7 +10,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace RimLang.Browser.Tests;
 
-public partial class ModKitBrowserTests
+public class ModKitBrowserTests
 {
     [Fact]
     public async Task LocalTools_MatchModKitAndPaginateLongPathsInDarkTheme()

@@ -4,3 +4,6 @@
 # Keep BOMs, code pages and line endings in the byte-for-byte migration fixtures.
 tests/RimLang.Baseline.Tests/Fixtures/Encoding/*.xml -text -diff
 tests/RimLang.Baseline.Tests/Fixtures/GameUpdate/archive.zip binary
+
+# Keep the original line endings in the structure check fixtures.
+tests/RimLang.Baseline.Tests/Fixtures/Structure/**/*.xml -text whitespace=cr-at-eol

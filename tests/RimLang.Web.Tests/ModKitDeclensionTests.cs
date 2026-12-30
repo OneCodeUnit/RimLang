@@ -63,7 +63,7 @@ public class ModKitDeclensionTests
         DirectoryInfo temp = Directory.CreateTempSubdirectory("RimLang-wordinfo-");
         string root = LocalPathPicker.ResolveDirectory(temp.FullName);
         var morpher = new ControlledMorpher(waitForCancellation: false);
-        using var workspace = new ModKitWorkspace(Path.Combine(root, "settings.json"), morpher: morpher);
+        var workspace = new ModKitWorkspace(Path.Combine(root, "settings.json"), morpher: morpher);
         try
         {
             string mod = Path.Combine(root, "Mod");
@@ -123,7 +123,7 @@ public class ModKitDeclensionTests
         string root = LocalPathPicker.ResolveDirectory(temp.FullName);
         var handler = new MorpherHandler((HttpStatusCode)status);
         using var client = new HttpClient(handler);
-        using var workspace = new ModKitWorkspace(Path.Combine(root, "settings.json"), morpher: new MorpherService(client));
+        var workspace = new ModKitWorkspace(Path.Combine(root, "settings.json"), morpher: new MorpherService(client));
         try
         {
             string mod = Path.Combine(root, "Mod");

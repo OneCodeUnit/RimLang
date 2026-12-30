@@ -17,7 +17,6 @@
 | Сервисы и [настройки](docs/settings.md) | `src/RimLang.Application/ApplicationComposition.cs`, `Settings/LegacySettingsImport.cs` |
 | [Инструменты ModKit](docs/modkit.md) и выбор путей | `src/RimLang.Application/ModKit/Logic/ModKitWorkspace*.cs`, `Files/LocalPathPicker.cs` |
 | [Обновление перевода игры](docs/game-update.md) из веб-интерфейса | В `src/RimLang.Application/UpdateGameText/Logic/` начни с `GameUpdateWorkspace.cs` и `GameTranslationFiles.cs` |
-| [Внешние операции](docs/plugins.md) | `src/RimLang.PluginSdk/Operation.cs`, `src/RimLang.Application/Plugins/`, пример `examples/RimLang.XmlOverview/` |
 | Интерфейс Blazor, вход и завершение работы | В `src/RimLang.Web/` смотри `Components/`, `LocalWebHost.cs`, `LocalRequest.cs`, `LocalApplicationExit.cs` |
 | Трей и повторный запуск в Windows | `src/RimLang.Windows/Program.cs` и `TrayWindow.cs` |
 
@@ -30,7 +29,6 @@
 - **Перевод игры.** Привязывай SHA к папке игры, репозиторию и языку. Отклоняй устаревшие подтверждения. Скачивай архив проверенной ревизии. Пробный запуск сохраняет игровые файлы и установленный SHA. Записывай новый SHA после замены всех модулей. При сбое замены или записи настроек проверь откат и сохранность соседних языков.
 - **Настройки.** Храни профили ModKit и перевода игры раздельно. При изменении импорта из WinForms проверь первый и повторный запуск, повреждённый JSON и сохранность оригиналов.
 - **Локальный доступ.** Перед изменением маршрутов или входа сверь [модель доступа](docs/local-host.md#локальный-доступ). Сохраняй привязку к loopback, проверки Host и Origin, аутентификацию по умолчанию, одноразовый вход и antiforgery. Исключи коды входа и cookie из журналов и отчётов. Интерфейс и локальные инструменты должны работать офлайн.
-- **Расширения.** Из проектов RimLang внешний пример зависит только от SDK. Форму строит хост. Модуль выполняется с правами приложения и требует явного включения при каждом запуске. При изменении контракта проверь версию SDK, манифест, встроенную операцию и внешний пример. Ошибка одного модуля должна оставлять остальные операции доступными.
 
 ## Сборка и проверки
 

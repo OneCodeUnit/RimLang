@@ -38,4 +38,4 @@ Safari доступен для локальной проверки. CI пров�
 dotnet run --project src/RimLang.Web
 ```
 
-[Windows-поставка, запуск и VS Code](docs/local-host.md) · [Перенос настроек из WinForms](docs/settings.md) · [Перевод игры](docs/game-update.md) · [SDK внешних операций](docs/plugins.md)
+[Windows-поставка, запуск и VS Code](docs/local-host.md) · [Перенос настроек из WinForms](docs/settings.md) · [Перевод игры](docs/game-update.md)

@@ -1,7 +1,7 @@
 @page "/"
 @rendermode InteractiveServer
 
-<PageTitle>@(_sectionId switch { GameUpdateId => "Перевод игры", PluginsId => "Расширения", _ => ToolCatalog.FindOrDefault(_snapshot.ToolId).Title }) · RimLang</PageTitle>
+<PageTitle>@(_sectionId == GameUpdateId ? "Перевод игры" : ToolCatalog.FindOrDefault(_snapshot.ToolId).Title) · RimLang</PageTitle>
 
 <div class="rimlang-app" data-theme="@(_snapshot.DarkTheme ? "dark" : "light")">
     <MudThemeProvider Theme="Theme" IsDarkMode="_snapshot.DarkTheme" />
@@ -31,7 +31,6 @@
                     </optgroup>
                 }
                 <option value="@GameUpdateId">Перевод игры</option>
-                <option value="@PluginsId">Расширения</option>
             </select>
         </div>
         <nav class="tool-navigation" aria-label="Инструменты RimLang">
@@ -54,10 +53,6 @@
                     <button type="button" aria-current="@(_sectionId == GameUpdateId ? "page" : null)" disabled="@(!CanNavigate)"
                             @onclick="() => ChooseTool(GameUpdateId)">Перевод игры</button>
                 </li>
-                <li>
-                    <button type="button" aria-current="@(_sectionId == PluginsId ? "page" : null)" disabled="@(!CanNavigate)"
-                            @onclick="() => ChooseTool(PluginsId)">Расширения</button>
-                </li>
             </ul>
         </nav>
         <main class="workspace">
@@ -65,11 +60,6 @@
             {
                 <GameUpdatePanel State="_gameSnapshot" Enabled="@(CanSelect && !_dialogOpen)"
                                  PickGamePath="SelectGamePathAsync" OnChanged="RefreshSnapshot" />
-            }
-            else if (_sectionId == PluginsId)
-            {
-                <PluginPanel State="_snapshot" Enabled="@(CanSelect && !_dialogOpen)"
-                             PickPath="SelectPluginPathAsync" OnChanged="RefreshSnapshot" />
             }
             else
             {
