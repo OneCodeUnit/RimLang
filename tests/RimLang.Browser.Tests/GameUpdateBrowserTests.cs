@@ -53,7 +53,8 @@ public sealed class GameUpdateBrowserTests
             await Expect(first.GetByLabel("Папка RimWorld")).ToHaveValueAsync(game);
             await TestBrowser.FillAsync(first.GetByLabel("Репозиторий GitHub"), "owner/test-repo");
             await TestBrowser.FillAsync(first.GetByLabel("Имя папки языка"), "Русский тестовый");
-            await first.GetByLabel("Пробный запуск (dry-run)").CheckAsync();
+            ILocator dryRun = first.GetByLabel("Пробный запуск (без записи)");
+            await dryRun.CheckAsync();
             await Button(first, "Сохранить настройки").ClickAsync();
             await Expect(Button(first, "Удалить перевод")).ToBeDisabledAsync();
             await Button(first, "Проверить версию").ClickAsync();
@@ -63,7 +64,7 @@ public sealed class GameUpdateBrowserTests
             Assert.False(File.Exists(installed));
             Assert.Equal(GameTextSettings.InitialSha, GameTextSettings.Load(settings).Sha);
 
-            await first.GetByLabel("Пробный запуск (dry-run)").UncheckAsync();
+            await dryRun.UncheckAsync();
             await Button(first, "Сохранить настройки").ClickAsync();
             IPage second = await context.NewPageAsync();
             await second.GotoAsync(host.Address.AbsoluteUri);
