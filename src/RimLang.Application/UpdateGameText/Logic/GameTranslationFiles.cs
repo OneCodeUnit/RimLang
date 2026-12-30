@@ -53,7 +53,7 @@ internal sealed class GameTranslationFiles(Action<string>? afterModuleChanged)
                 throw new InvalidDataException($"В архиве неоднозначно указан перевод модуля «{name}».");
 
             string source = matches[0];
-            if (Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).Any())
+            if (HasTranslation(source, cancellationToken))
             {
                 LanguageFolder target = TargetFor(module, language);
                 changes.Add(new Change(target, source, DirectoryPresent(target.LanguagePath)));
@@ -64,6 +64,29 @@ internal sealed class GameTranslationFiles(Action<string>? afterModuleChanged)
 
         string[] retained = dryRun ? [] : await ApplyAsync(changes, save, cancellationToken);
         return (changes.Select(change => change.Target.ModuleName).ToArray(), retained);
+    }
+
+    private static bool HasTranslation(string source, CancellationToken cancellationToken)
+    {
+        foreach (string folder in Directory.EnumerateDirectories(source))
+        {
+            string? extension = Path.GetFileName(folder).ToUpperInvariant() switch
+            {
+                "KEYED" or "DEFINJECTED" => ".xml",
+                "STRINGS" or "WORDINFO" => ".txt",
+                _ => null
+            };
+            if (extension is null)
+                continue;
+
+            foreach (string path in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (Path.GetExtension(path).Equals(extension, StringComparison.OrdinalIgnoreCase) && new FileInfo(path).Length > 0)
+                    return true;
+            }
+        }
+        return false;
     }
 
     public async Task<string[]> RemoveAsync(string gamePath, string language, IReadOnlyList<string> confirmed,

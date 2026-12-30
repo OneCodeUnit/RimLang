@@ -188,6 +188,52 @@ public sealed class GameUpdateWorkspaceTests : IDisposable
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
+    public async Task ModuleWithoutTranslationIsSkipped(bool dryRun, bool includeRoyalty)
+    {
+        var source = new TestSource
+        {
+            WriteArchive = destination =>
+            {
+                using var zip = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
+                using (var file = zip.CreateEntry("repo/Core/README.md").Open())
+                    file.Write("notes"u8);
+                zip.CreateEntry("repo/Core/Keyed/Empty.xml");
+                if (includeRoyalty)
+                {
+                    using var file = zip.CreateEntry("repo/Royalty/Strings/Names.txt").Open();
+                    file.Write("name"u8);
+                }
+            }
+        };
+        var workspace = new GameUpdateWorkspace(_settings, source);
+        Assert.True(workspace.SaveOptions(workspace.Snapshot.Version, workspace.Snapshot.Options with { DryRun = dryRun }));
+        Assert.True(workspace.Check(workspace.Snapshot.Version));
+        Assert.True(workspace.Install((await FinishedAsync(workspace)).Version));
+        var result = await FinishedAsync(workspace);
+
+        Assert.Equal("старый Core", File.ReadAllText(_oldCore));
+        Assert.Equal("English", File.ReadAllText(_english));
+        if (includeRoyalty)
+        {
+            Assert.Equal(dryRun ? GameUpdateStatus.DryRun : GameUpdateStatus.Installed, result.Status);
+            Assert.Equal("Royalty", Assert.Single(result.Modules));
+        }
+        else
+            Assert.Equal(GameUpdateStatus.Failed, result.Status);
+
+        bool installed = includeRoyalty && !dryRun;
+        if (installed)
+            Assert.Equal("name", File.ReadAllText(Path.Combine(Path.GetDirectoryName(_oldRoyalty)!, "Strings", "Names.txt")));
+        else
+            AssertOriginal();
+        Assert.Equal(installed ? NewSha : OldSha, new GameUpdateWorkspace(_settings, source).Snapshot.InstalledRevision);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
     public async Task ModuleSuffixDoesNotMatchAnotherModule(bool dryRun, bool includeRoyalty)
     {
         var source = new TestSource
