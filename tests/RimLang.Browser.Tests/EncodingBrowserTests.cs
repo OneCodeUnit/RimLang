@@ -77,16 +77,26 @@ public class EncodingBrowserTests
 
                 IPage page = await context.NewPageAsync();
                 await OpenLaunchAsync(page, host);
+                ILocator reconnectImage = page.Locator("#components-reconnect-modal img.reconnect-animation");
+                await page.WaitForFunctionAsync("image => image.complete && image.naturalWidth > 0", await reconnectImage.ElementHandleAsync());
                 await Button(page, "Исправление кодировки").ClickAsync();
                 await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Исправление кодировки" })).ToBeVisibleAsync();
                 await Button(page, "Выбрать папку").ClickAsync();
                 ILocator dialog = page.GetByRole(AriaRole.Dialog);
                 ILocator input = dialog.GetByLabel("Абсолютный путь");
+                await Expect(dialog.GetByText("Enter открывает введённую папку.", new() { Exact = false })).ToContainTextAsync("нажмите «Выбрать»");
                 await TestBrowser.FillAsync(input, "относительный путь");
-                await Button(dialog, "Перейти").ClickAsync();
+                await input.PressAsync("Enter");
                 await Expect(dialog.GetByRole(AriaRole.Alert)).ToContainTextAsync("абсолютный путь");
+                await Expect(dialog.GetByText("Открыта папка:", new() { Exact = false })).ToBeVisibleAsync();
                 await TestBrowser.FillAsync(input, root);
-                await Button(dialog, "Перейти").ClickAsync();
+                await input.PressAsync("Enter");
+                await Expect(dialog.GetByText("Открыта папка:", new() { Exact = false })).ToHaveCountAsync(0);
+                ILocator firstEntry = dialog.Locator(".picker-entry").First;
+                LocatorBoundingBoxResult row = (await firstEntry.BoundingBoxAsync())!;
+                LocatorBoundingBoxResult entryName = (await firstEntry.Locator("span").BoundingBoxAsync())!;
+                Assert.InRange(entryName.X - row.X, 0, 20);
+                await Expect(dialog.Locator(".entry-kind")).ToHaveCountAsync(0);
                 await Button(dialog, "Папка Мод с переводом").ClickAsync();
                 await Expect(input).ToHaveValueAsync(mod);
                 await Button(dialog, "Выбрать").ClickAsync();
@@ -155,6 +165,13 @@ public class EncodingBrowserTests
                 await Button(page, "Выйти").ClickAsync();
                 await shutdown.WaitAsync(TimeSpan.FromSeconds(15));
                 Assert.True(host.ApplicationStopping.IsCancellationRequested);
+                await Expect(page.GetByRole(AriaRole.Dialog).GetByText("Соединение с RimLang потеряно"))
+                    .ToBeVisibleAsync(new() { Timeout = 15000 });
+                await Expect(reconnectImage).ToBeVisibleAsync();
+                LocatorBoundingBoxResult reconnectBounds = (await page.Locator("#components-reconnect-modal").BoundingBoxAsync())!;
+                PageViewportSizeResult viewport = page.ViewportSize!;
+                Assert.InRange(Math.Abs(reconnectBounds.X + reconnectBounds.Width / 2 - viewport.Width / 2.0), 0, 2);
+                Assert.InRange(Math.Abs(reconnectBounds.Y + reconnectBounds.Height / 2 - viewport.Height / 2.0), 0, 2);
             }
             finally
             {

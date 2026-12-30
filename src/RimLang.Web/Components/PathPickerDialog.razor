@@ -2,20 +2,26 @@
     <DialogContent>
         <label for="picker-path" class="field-label">Абсолютный путь</label>
         <div class="path-controls">
-            <input id="picker-path" class="input" @bind="_path" @bind:event="oninput" @onkeydown="OnPathKeyDown" />
-            <MudButton Variant="Variant.Outlined" OnClick="() => Browse(_path)">Перейти</MudButton>
+            <input id="picker-path" class="input" aria-describedby="picker-path-hint" @bind="_path" @bind:event="oninput" @onkeydown="OnPathKeyDown" />
             <MudButton Variant="Variant.Outlined" Disabled="@(_listing?.Parent is null)" OnClick="GoUp">Вверх</MudButton>
         </div>
+        <p id="picker-path-hint" class="field-note">Enter открывает введённую папку. Чтобы подтвердить выбор, нажмите «@(Mode == PathPickerMode.SaveFile ? "Сохранить" : Mode == PathPickerMode.OpenFile ? "Выбрать файл" : "Выбрать")».</p>
 
         @if (_listing is { } current)
         {
-            <p class="picker-current" title="@current.FullPath">@current.FullPath</p>
+            @if (_path != current.FullPath)
+            {
+                <p class="picker-current">Открыта папка: @current.FullPath</p>
+            }
             <ul class="picker-list" aria-label="Содержимое папки">
                 @foreach (LocalPathEntry entry in current.Entries)
                 {
                     <li @key="entry.FullPath">
-                        <button type="button" class="picker-entry" @onclick="() => OpenEntry(entry)">
-                            <span class="entry-kind">@(entry.IsDirectory ? "Папка" : "Файл")</span>
+                        <button type="button" class="picker-entry" aria-label="@($"{(entry.IsDirectory ? "Папка" : "Файл")} {entry.Name}")" @onclick="() => OpenEntry(entry)">
+                            @if (Mode != PathPickerMode.Directory)
+                            {
+                                <span class="entry-kind" aria-hidden="true">@(entry.IsDirectory ? "Папка" : "Файл")</span>
+                            }
                             <span>@entry.Name</span>
                         </button>
                     </li>

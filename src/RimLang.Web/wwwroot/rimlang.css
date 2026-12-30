@@ -23,6 +23,40 @@ body {
     font-family: Roboto, system-ui, sans-serif;
 }
 
+#components-reconnect-modal {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(28rem, calc(100% - 3rem));
+    padding: 2rem;
+    border: 0;
+    border-radius: .6rem;
+    color: #182b2a;
+    text-align: center;
+    box-shadow: 0 3px 12px #0005;
+}
+
+#components-reconnect-modal::backdrop { background: #0006; }
+#reconnect-title { font-weight: 650; }
+.reconnect-attempt, .reconnect-failed, .reconnect-paused, .reconnect-resume-failed,
+.reconnect-animation { display: none; }
+.components-reconnect-show .reconnect-animation,
+.components-reconnect-retrying .reconnect-attempt,
+.components-reconnect-failed .reconnect-failed,
+.components-reconnect-paused .reconnect-paused,
+.components-reconnect-resume-failed .reconnect-resume-failed { display: block; }
+#components-reconnect-modal button {
+    margin: 1rem auto 0;
+    padding: .5rem 1rem;
+    border: 1px solid #245e54;
+    border-radius: .3rem;
+    background: #245e54;
+    color: white;
+    font: inherit;
+    cursor: pointer;
+}
+.reconnect-animation { width: min(8rem, 100%); height: auto; margin: 0 auto; }
+
 .app-header {
     display: flex;
     align-items: center;
@@ -247,6 +281,7 @@ body {
 
 .picker-entry {
     display: flex;
+    justify-content: flex-start;
     align-items: baseline;
     gap: .75rem;
     width: 100%;

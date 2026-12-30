@@ -11,6 +11,21 @@
 </head>
 <body>
     <Routes />
+    <dialog id="components-reconnect-modal" aria-labelledby="reconnect-title" aria-describedby="reconnect-description">
+        <picture>
+            <source srcset="@Assets["reconnect-static.png"]" media="(prefers-reduced-motion: reduce)" />
+            <img class="reconnect-animation" src="@Assets["reconnect.gif"]" alt="" loading="eager" />
+        </picture>
+        <p id="reconnect-title">Соединение с RimLang потеряно</p>
+        <p id="reconnect-description">Вероятно, приложение было закрыто. При повторном запуске, соединение будет восстановлено.</p>
+        <p class="reconnect-attempt">Повторная попытка через <span id="components-seconds-to-next-attempt"></span> сек.</p>
+        <p class="reconnect-failed">Не удалось восстановить соединение. Запустите RimLang снова или обновите страницу.</p>
+        <p class="reconnect-paused">Сеанс приостановлен.</p>
+        <p class="reconnect-resume-failed">Не удалось возобновить сеанс. Попробуйте ещё раз или обновите страницу.</p>
+        <button type="button" id="reconnect-retry" class="reconnect-failed">Повторить</button>
+        <button type="button" id="reconnect-resume" class="reconnect-paused reconnect-resume-failed">Возобновить</button>
+    </dialog>
+    <script src="@Assets["reconnect.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
 </body>
