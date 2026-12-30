@@ -35,12 +35,18 @@ public static class ModFolderScanner
     public static IReadOnlyList<TranslationFileInfo> Scan(string modPath, string language) =>
         Scan(modPath, language, skipLinks: false);
 
-    public static IReadOnlyList<TranslationFileInfo> Scan(string modPath, string language, bool skipLinks)
+    public static IReadOnlyList<TranslationFileInfo> Scan(string modPath, string language, bool skipLinks) =>
+        Scan(modPath, language, skipLinks, out _);
+
+    internal static IReadOnlyList<TranslationFileInfo> Scan(string modPath, string language, bool skipLinks,
+        out bool hasLanguagesFolder)
     {
         var files = new List<TranslationFileInfo>();
+        hasLanguagesFolder = false;
 
         foreach ((string? module, string languagesPath) in FindLanguagesFolders(modPath, skipLinks))
         {
+            hasLanguagesFolder = true;
             string languagePath = Path.Combine(languagesPath, language);
             if (!HasDirectory(languagePath, skipLinks))
                 continue;

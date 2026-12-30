@@ -10,8 +10,8 @@ public static class TranslationFolder
 {
     public static IReadOnlyList<TranslationFileInfo> Scan(string folderPath, string language, bool skipLinks = false)
     {
-        IReadOnlyList<TranslationFileInfo> modFiles = ModFolderScanner.Scan(folderPath, language, skipLinks);
-        if (modFiles.Count > 0 || !Directory.Exists(folderPath))
+        var modFiles = ModFolderScanner.Scan(folderPath, language, skipLinks, out bool hasLanguagesFolder);
+        if (hasLanguagesFolder || !Directory.Exists(folderPath))
             return modFiles;
 
         IEnumerable<string> files = skipLinks

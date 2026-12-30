@@ -101,6 +101,18 @@ public class CommentChangeFinderTests
         Assert.Equal(new CommentChange("A.label", "old", "new", CommentChangeKind.Changed), change);
     }
 
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("Common", false)]
+    public void TranslationFolder_MissingLanguageDoesNotIncludeOtherLanguagesOrDefs(string module, bool skipLinks)
+    {
+        using var dir = new TempDirectory();
+        dir.WriteFile(Path.Combine(module, "Languages", "English", "Keyed", "Misc.xml"), "<LanguageData />");
+        dir.WriteFile(Path.Combine("Defs", "Items.xml"), "<Defs />");
+
+        Assert.Empty(TranslationFolder.Scan(dir.Path, "Russian", skipLinks));
+    }
+
     [Fact]
     public void TranslationFolder_LanguageFolderWithoutLanguages_IsScannedDirectly()
     {
