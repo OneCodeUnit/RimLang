@@ -27,7 +27,7 @@ public class ResultRowsTests
     {
         IReadOnlyList<ResultRow> rows = BuildSample();
 
-        Assert.Equal(ResultRows.RootModuleName, rows[0].Module);
+        Assert.Equal("Корень", rows[0].Module);
         Assert.Equal("1.6", rows[1].Module);
         Assert.Equal("Ошибка", rows[1].StatusText);
         Assert.Equal(ModuleFile.FullPath, rows[1].FullPath);

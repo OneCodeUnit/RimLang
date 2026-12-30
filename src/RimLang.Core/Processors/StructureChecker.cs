@@ -48,7 +48,7 @@ public class StructureChecker : IFileProcessor
                     $"Неверная декларация: version=\"{document.Declaration.Version}\" encoding=\"{document.Declaration.Encoding}\"");
         }
 
-        return FileResult.Unchanged(filePath, "Ошибок нет");
+        return FileResult.Unchanged(filePath, "Правильно");
     }
 
     private static bool IsValidDeclaration(XDeclaration declaration) =>

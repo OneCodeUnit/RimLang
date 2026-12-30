@@ -68,7 +68,7 @@ public class ModKitBaselineTests
         Assert.Null(workspace.Snapshot.Error);
         FileToolRun run = Assert.IsType<FileToolRun>(workspace.Snapshot.Run);
         var results = run.Rows.ToDictionary(row => row.FullPath);
-        var valid = (FileStatus.Unchanged, "Ошибок нет");
+        var valid = (FileStatus.Unchanged, "Правильно");
         var expected = new Dictionary<string, (FileStatus Status, string MessagePrefix)>
         {
             ["Incidents.xml"] = valid,

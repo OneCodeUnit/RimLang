@@ -1,7 +1,9 @@
+@using RimLang.Core.Processing
+
 <MudPaper Class="result-panel" Outlined="true" Elevation="0">
     <div class="result-heading">
         <div>
-            <h2>@(Run.PreviewOnly ? "Предпросмотр" : "Результат применения")</h2>
+            <h2>@(Run.PreviewOnly ? "Предпросмотр" : "Результат")</h2>
             <p role="status">@Summary</p>
         </div>
         @if (Run.Rows.Count > 0)
@@ -14,21 +16,30 @@
     @if (Run.Rows.Count > 0)
     {
         <div class="result-tools">
-            <label for="result-filter">Фильтр</label>
-            <select class="input" id="result-filter" @bind="_filter" @bind:after="ApplyFilter">
-                <option value="@ResultFilter.All">Все результаты</option>
-                <option value="@ResultFilter.Failed">Только ошибки</option>
-                <option value="@ResultFilter.Changed">Только изменённые</option>
-            </select>
+            @if (IsStructureCheck)
+            {
+                <MudButton Variant="@(_filter == ResultFilter.Failed ? Variant.Filled : Variant.Outlined)"
+                           Color="Color.Primary" aria-pressed="@(_filter == ResultFilter.Failed ? "true" : "false")"
+                           OnClick="ToggleErrors">Только ошибки</MudButton>
+            }
+            else
+            {
+                <label for="result-filter">Фильтр</label>
+                <select class="input" id="result-filter" @bind="_filter" @bind:after="ApplyFilter">
+                    <option value="@ResultFilter.All">Все результаты</option>
+                    <option value="@ResultFilter.Failed">Только ошибки</option>
+                    <option value="@ResultFilter.Changed">Только изменённые</option>
+                </select>
+            }
         </div>
         @if (_rows.Count > 0)
         {
             <PagedTable @key="_rows" Name="Результаты по файлам" Items="_rows">
-                <Header><th>Модуль</th><th>Файл</th><th>Статус</th><th>Подробности</th></Header>
+                <Header><th class="file-module">Модуль</th><th>Файл</th><th>Статус</th><th>Подробности</th></Header>
                 <Row Context="row">
-                    <td>@row.Module</td>
+                    <td class="file-module">@row.Module</td>
                     <td title="@row.FullPath">@row.RelativePath</td>
-                    <td><span class="file-status @row.Status.ToString().ToLowerInvariant()">@row.StatusText</span></td>
+                    <td><span class="file-status @(IsStructureCheck && row.Status == FileStatus.Unchanged ? "valid" : row.Status.ToString().ToLowerInvariant())">@row.StatusText</span></td>
                     <td>@row.Message</td>
                 </Row>
             </PagedTable>
@@ -42,6 +53,7 @@
 
 @code {
     [Parameter, EditorRequired] public FileToolRun Run { get; set; } = null!;
+    [Parameter] public bool IsStructureCheck { get; set; }
     [Parameter] public bool CanSave { get; set; }
     [Parameter] public EventCallback OnSave { get; set; }
 
@@ -61,4 +73,10 @@
     }
 
     private void ApplyFilter() => _rows = ResultRows.Filter(Run.Rows, _filter).ToArray();
+
+    private void ToggleErrors()
+    {
+        _filter = _filter == ResultFilter.Failed ? ResultFilter.All : ResultFilter.Failed;
+        ApplyFilter();
+    }
 }

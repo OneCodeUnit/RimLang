@@ -52,7 +52,7 @@ public abstract class FileTool
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Как назвать статус в таблице. Проверка структуры, например, называет <see cref="FileStatus.Unchanged"/> «Ошибок нет».
+    /// Как назвать статус в таблице. Проверка структуры, например, называет <see cref="FileStatus.Unchanged"/> «Правильно».
     /// </summary>
     public virtual string StatusText(FileStatus status, bool previewOnly) => status switch
     {
@@ -106,7 +106,7 @@ public sealed class StructureTool : FileTool
     }
 
     public override string StatusText(FileStatus status, bool previewOnly) =>
-        status == FileStatus.Failed ? "Ошибка" : "Ошибок нет";
+        status == FileStatus.Failed ? "Ошибка" : "Правильно";
 }
 
 /// <summary>

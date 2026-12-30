@@ -184,7 +184,7 @@
                 default:
                     @if (_snapshot.Run is { } run)
                     {
-                        <FileToolResultPanel @key="run" Run="run" CanSave="CanSave" OnSave="SaveReportAsync" />
+                        <FileToolResultPanel @key="run" Run="run" IsStructureCheck="@(_snapshot.ToolId == "structure")" CanSave="CanSave" OnSave="SaveReportAsync" />
                     }
                     break;
             }

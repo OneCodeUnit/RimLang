@@ -77,7 +77,7 @@ public class FileToolTests
             await tool.RunAsync(files, NoOptions, previewOnly: false, null, CancellationToken.None);
 
         Assert.Equal([FileStatus.Unchanged, FileStatus.Failed], results.Select(result => result.Status));
-        Assert.Equal("Ошибок нет", tool.StatusText(results[0].Status, previewOnly: false));
+        Assert.Equal("Правильно", tool.StatusText(results[0].Status, previewOnly: false));
     }
 
     [Fact]

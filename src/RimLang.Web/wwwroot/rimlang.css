@@ -241,6 +241,10 @@ body {
     background: #f0f5f2;
 }
 
+.result-table .file-module {
+    min-width: 6rem;
+}
+
 .file-status {
     display: inline-block;
     min-width: max-content;
@@ -250,7 +254,7 @@ body {
     color: #465955;
 }
 
-.file-status.changed {
+.file-status.changed, .file-status.valid {
     color: #174b3d;
     background: #dcefe6;
 }
@@ -481,7 +485,7 @@ body {
 .panel-heading { font-size: 1rem; font-weight: 650; margin: 0 0 1.1rem; }
 .mobile-navigation { display: none; }
 .rimlang-app[data-theme="dark"] .file-status { background: #37383a; color: #ededee; }
-.rimlang-app[data-theme="dark"] .file-status.changed { background: #34443a; color: #cbe5ce; }
+.rimlang-app[data-theme="dark"] .file-status.changed, .rimlang-app[data-theme="dark"] .file-status.valid { background: #34443a; color: #cbe5ce; }
 .rimlang-app[data-theme="dark"] .file-status.failed { background: #623b3b; color: #ffe2df; }
 .rimlang-app[data-theme="dark"] input[type="checkbox"],
 .rimlang-app[data-theme="dark"] progress { accent-color: #77cbd0; }

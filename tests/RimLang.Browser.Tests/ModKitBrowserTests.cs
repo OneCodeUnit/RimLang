@@ -55,11 +55,31 @@ public class ModKitBrowserTests
                 await Expect(FileRow(page, "Broken.xml")).ToContainTextAsync("Битый XML");
                 await page.GetByLabel("Проверять декларацию XML").UncheckAsync();
                 await Button(page, "Проверить").ClickAsync();
-                await Expect(FileRow(page, "Root.xml")).ToContainTextAsync("Ошибок нет");
+                ILocator rootRow = FileRow(page, "Root.xml");
+                await Expect(rootRow.Locator("td").Nth(0)).ToHaveTextAsync("Корень");
+                await Expect(FileRow(page, "Fuel.xml").Locator("td").Nth(0)).ToHaveTextAsync("Common");
+                await Expect(rootRow.Locator(".file-status")).ToHaveTextAsync("Правильно");
+                await Expect(rootRow.Locator(".file-status")).ToHaveCSSAsync("background-color", "rgb(220, 239, 230)");
+                await Expect(FileRow(page, "Broken.xml").Locator(".file-status")).ToHaveTextAsync("Ошибка");
+                Assert.True((await rootRow.Locator("td").First.BoundingBoxAsync())!.Width >= 96);
+                ILocator errorsOnly = Button(page, "Только ошибки");
+                await Expect(page.GetByLabel("Фильтр", new() { Exact = true })).ToHaveCountAsync(0);
+                await Expect(errorsOnly).ToHaveAttributeAsync("aria-pressed", "false");
+                await errorsOnly.ClickAsync();
+                await Expect(errorsOnly).ToHaveAttributeAsync("aria-pressed", "true");
+                await Expect(rootRow).ToHaveCountAsync(0);
+                await Expect(FileRow(page, "Broken.xml")).ToBeVisibleAsync();
+                string structureReport = Path.Combine(root, "Structure.txt");
+                await SaveReport(page, structureReport);
+                Assert.Contains("Правильно\tКорень\t", File.ReadAllText(structureReport));
+                await errorsOnly.ClickAsync();
+                await Expect(errorsOnly).ToHaveAttributeAsync("aria-pressed", "false");
+                await Expect(rootRow).ToBeVisibleAsync();
                 Assert.Equal(original, File.ReadAllBytes(rootXml));
 
                 await ChooseTool(page, "Переименование файлов");
                 await Button(page, "Предпросмотр").ClickAsync();
+                await Expect(page.GetByLabel("Фильтр", new() { Exact = true })).ToBeVisibleAsync();
                 await Expect(FileRow(page, "Fuel.xml")).ToContainTextAsync("Fuel_Common.xml");
                 await Expect(FileRow(page, "Conflict.xml")).ToContainTextAsync("Конфликт");
                 Assert.True(File.Exists(fuel));
@@ -134,6 +154,12 @@ public class ModKitBrowserTests
                 await Expect(page.Locator(".tool-navigation")).ToHaveCSSAsync("background-color", "rgb(36, 36, 38)");
                 await Button(page, "Проверить").ClickAsync();
                 await Expect(FileRow(page, "Long.xml")).ToContainTextAsync(longFolder);
+                await Expect(FileRow(page, "Long.xml").Locator(".file-status"))
+                    .ToHaveCSSAsync("background-color", "rgb(52, 68, 58)");
+                await Button(page, "Только ошибки").ClickAsync();
+                await Expect(page.GetByText("По выбранному фильтру результатов нет.")).ToBeVisibleAsync();
+                await Button(page, "Только ошибки").ClickAsync();
+                await Expect(FileRow(page, "Long.xml")).ToBeVisibleAsync();
                 await Expect(page.Locator("tbody tr")).ToHaveCountAsync(50);
                 Assert.True(await page.Locator(".result-table").EvaluateAsync<bool>("e => e.scrollWidth <= e.clientWidth + 1"));
                 await Button(page, "Далее").ClickAsync();

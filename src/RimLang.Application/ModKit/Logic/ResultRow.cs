@@ -41,7 +41,7 @@ public enum ResultFilter
 public static class ResultRows
 {
     /// <summary>Название, под которым показывается папка Languages в корне мода.</summary>
-    public const string RootModuleName = "корень";
+    public const string RootModuleName = "Корень";
 
     /// <summary>
     /// Соединяет файлы с результатами. Результаты должны идти в том же порядке, что и файлы.
