@@ -6,6 +6,7 @@ using RimLang.Core.Tests.Helpers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -100,6 +101,40 @@ public class DeclensionTests
         Assert.Equal("// ThingDef\r\nгравиядро\r\n\r\n", File.ReadAllText(Path.Combine(dir.Path, "Gender", "Neuter.txt")));
         Assert.False(File.Exists(Path.Combine(dir.Path, "Gender", "Male.txt")));
         Assert.False(File.Exists(Path.Combine(dir.Path, "Gender", "Undefined.txt")));
+    }
+
+    [Fact]
+    public void Append_InvalidUtf8WithoutBomRestoresEarlierFiles()
+    {
+        using var dir = new TempDirectory();
+        string casePath = dir.WriteFile("Case.txt", "старое");
+        string pluralPath = Path.Combine(dir.Path, "Plural.txt");
+        byte[] invalid = [0xC0, 0xC1];
+        File.WriteAllBytes(pluralPath, invalid);
+        DeclinedWord[] words = [new(new WordEntry("винтовка", "ThingDef"), Gender.Female, Forms("винтовки", "винтовки"))];
+
+        Assert.Throws<IOException>(() => WordInfoWriter.Append(dir.Path, words));
+        Assert.Equal(Encoding.UTF8.GetBytes("старое"), File.ReadAllBytes(casePath));
+        Assert.Equal(invalid, File.ReadAllBytes(pluralPath));
+        Assert.False(File.Exists(Path.Combine(dir.Path, "Gender", "Female.txt")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Append_PreservesUtf16AndRecognizesExistingLineBreak(bool bigEndian)
+    {
+        using var dir = new TempDirectory();
+        string path = Path.Combine(dir.Path, "Case.txt");
+        Encoding encoding = bigEndian ? Encoding.BigEndianUnicode : Encoding.Unicode;
+        const string original = "старое; а; б; в; г; д\r\n";
+        File.WriteAllText(path, original, encoding);
+        DeclinedWord[] words = [new(new WordEntry("винтовка", "ThingDef"), Gender.Female, Forms("винтовки", null))];
+
+        Assert.Equal(1, WordInfoWriter.Append(dir.Path, words));
+        string expected = original + "// ThingDef\r\nвинтовка; винтовки; Д; В; Т; П\r\n\r\n";
+        Assert.Equal(encoding.GetPreamble().Concat(encoding.GetBytes(expected)).ToArray(), File.ReadAllBytes(path));
+        Assert.Contains("винтовка", WordInfoWriter.ReadDeclinedWords(dir.Path));
     }
 
     [Fact]

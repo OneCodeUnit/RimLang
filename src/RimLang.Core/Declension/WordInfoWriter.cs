@@ -151,13 +151,27 @@ public static class WordInfoWriter
             {
                 validateFile?.Invoke(file.Path);
                 FileStream stream = file.Stream;
+                Encoding encoding = TranslationFileWriter.Utf8WithBom;
                 bool needsNewLine = false;
                 if (file.OriginalLength > 0)
                 {
-                    stream.Position = file.OriginalLength - 1;
-                    needsNewLine = stream.ReadByte() != '\n';
+                    // Определяем кодировку по BOM и проверяем последний символ, а не последний байт.
+                    using var reader = new StreamReader(stream, new UTF8Encoding(false, true),
+                        detectEncodingFromByteOrderMarks: true, leaveOpen: true);
+                    char[] buffer = new char[4096];
+                    try
+                    {
+                        int count;
+                        while ((count = reader.Read(buffer)) > 0)
+                            needsNewLine = buffer[count - 1] != '\n';
+                    }
+                    catch (DecoderFallbackException error)
+                    {
+                        throw new IOException($"Не удалось определить кодировку файла WordInfo: {file.Path}", error);
+                    }
+                    encoding = reader.CurrentEncoding;
                 }
-                using (var writer = new StreamWriter(stream, TranslationFileWriter.Utf8WithBom, leaveOpen: true))
+                using (var writer = new StreamWriter(stream, encoding, leaveOpen: true))
                 {
                     if (needsNewLine)
                         writer.Write("\r\n");
