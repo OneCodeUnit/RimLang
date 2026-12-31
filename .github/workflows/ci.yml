@@ -31,3 +31,22 @@ jobs:
         run: |
           xcrun clang -fobjc-arc -framework AppKit tests/RimLang.MacOS.Tests/MenuTests.m -o "$RUNNER_TEMP/MenuTests"
           "$RUNNER_TEMP/MenuTests"
+
+  linux-menu:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/dotnet/sdk:11.0
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Запуск без графического окружения
+        run: |
+          dotnet build src/RimLang.Linux -c Release
+          bash tests/RimLang.Linux.Tests/check.sh
+      - name: Проверка трея X11 и индикатора Wayland
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends dbus-x11 xvfb xauth xdotool stalonetray librsvg2-common libayatana-appindicator3-1 weston python3-dbus python3-gi
+          dbus-run-session -- xvfb-run -a bash tests/RimLang.Linux.Tests/check.sh x11
+          dbus-run-session -- bash tests/RimLang.Linux.Tests/check.sh wayland

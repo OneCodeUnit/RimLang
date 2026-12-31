@@ -30,7 +30,7 @@ dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER
 dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER=safari --filter FullyQualifiedName~SafariBrowserTests
 ```
 
-Safari доступен для локальной проверки. На macOS в CI отдельно проверяется меню AppKit. CI проверяет решение на трёх ОС, затем на Windows проверяет запуск пакета и выполняет тесты интерфейса в Chromium, Firefox и WebKit. Артефакт `RimLang-win-x64` хранится 14 дней.
+Safari доступен для локальной проверки. CI отдельно проверяет меню AppKit на macOS и запуск Linux без панели, с треем X11 и с индикатором Wayland. CI проверяет решение на трёх ОС, затем на Windows проверяет запуск пакета и выполняет тесты интерфейса в Chromium, Firefox и WebKit. Артефакт `RimLang-win-x64` хранится 14 дней.
 
 ## Запуск
 
@@ -46,4 +46,12 @@ dotnet run --project src/RimLang.MacOS
 
 Щелчок открывает RimLang в браузере. Правый щелчок или Control‑щелчок показывает меню с командами «Открыть RimLang» и «Выход».
 
-[Запуск на macOS и Windows, поставка и VS Code](docs/local-host.md) · [Перенос настроек из WinForms](docs/settings.md) · [Перевод игры](docs/game-update.md)
+Для Linux используется одна команда независимо от рабочего стола.
+
+```sh
+dotnet run --project src/RimLang.Linux
+```
+
+Если панель поддерживает значки, в меню доступны «Открыть RimLang» и «Выход». Без трея повторный запуск откроет новую вкладку. Для завершения сервера нажмите «Выйти» в браузере.
+
+[Запуск на Linux, macOS и Windows, поставка и VS Code](docs/local-host.md) · [Перенос настроек из WinForms](docs/settings.md) · [Перевод игры](docs/game-update.md)
