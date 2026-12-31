@@ -12,6 +12,17 @@ namespace RimLang.Core.Tests.Processors;
 public class CommentInserterTests
 {
     [Fact]
+    public void Process_ManyAdjacentTags_InsertsOnce()
+    {
+        using var dir = new TempDirectory();
+        string file = dir.WriteFile("many.xml", "<LanguageData>" +
+            string.Concat(Enumerable.Repeat("<A>x</A><!-- EN: y -->  <B>y</B>", 20000)) + "</LanguageData>");
+        var sut = new CommentInserter();
+        Assert.Equal("Добавлено комментариев: 20000", sut.Process(file).Message);
+        Assert.Equal(FileStatus.Unchanged, sut.Process(file).Status);
+    }
+
+    [Fact]
     public void Process_AddsEnCommentWithSameIndentation()
     {
         using var dir = new TempDirectory();

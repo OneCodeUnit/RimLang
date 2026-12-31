@@ -38,19 +38,26 @@ public partial class CommentInserter : IFileProcessor
         int added = 0;
         int skippedRussian = 0;
 
-        foreach (XElement element in document.Root!.Elements().ToList())
+        XNode? previous = null;
+        bool hasEnComment = false;
+        // Вставляем после известного соседа. Поиск предыдущего узла для каждого тега
+        // потребовал бы повторно обходить список от начала.
+        foreach (XNode node in document.Root!.Nodes())
         {
-            if (HasEnComment(element))
-                continue;
-
-            if (ContainsCyrillic(element.Value))
+            if (node is XElement element && !hasEnComment)
             {
-                skippedRussian++;
-                continue;
+                if (ContainsCyrillic(element.Value))
+                    skippedRussian++;
+                else
+                {
+                    InsertComment(element, previous);
+                    added++;
+                }
             }
 
-            InsertComment(element);
-            added++;
+            if (node is not XText text || !string.IsNullOrWhiteSpace(text.Value))
+                hasEnComment = node is XComment comment && TranslationFileReader.ExtractEnText(comment.Value) is not null;
+            previous = node;
         }
 
         if (added == 0)
@@ -77,36 +84,27 @@ public partial class CommentInserter : IFileProcessor
         return FileResult.Changed(filePath, message);
     }
 
-    /// <summary>
-    /// Проверяет, есть ли перед элементом EN-комментарий (пробелы и переносы между ними не считаются).
-    /// </summary>
-    private static bool HasEnComment(XElement element)
-    {
-        XNode? previous = element.PreviousNode;
-
-        while (previous is XText text && string.IsNullOrWhiteSpace(text.Value))
-            previous = previous.PreviousNode;
-
-        return previous is XComment comment && TranslationFileReader.ExtractEnText(comment.Value) is not null;
-    }
-
     private static bool ContainsCyrillic(string text) => CyrillicRegex().IsMatch(text);
 
     /// <summary>
     /// Вставляет комментарий над элементом с тем же отступом, что у самого элемента.
     /// </summary>
-    private static void InsertComment(XElement element)
+    private static void InsertComment(XElement element, XNode? previous)
     {
         // Пробельный текст перед элементом, например "\n  " или "\n\n  " (с пустой строкой).
         // Пустые строки остаются над комментарием, а между комментарием и элементом — только перенос и отступ.
-        string whitespaceBefore = element.PreviousNode is XText text && string.IsNullOrWhiteSpace(text.Value)
+        string whitespaceBefore = previous is XText text && string.IsNullOrWhiteSpace(text.Value)
             ? text.Value
             : string.Empty;
         string lineBreak = GetLineBreakWithIndent(whitespaceBefore);
 
-        element.AddBeforeSelf(new XComment(BuildCommentText(element, lineBreak)));
+        var comment = new XComment(BuildCommentText(element, lineBreak));
+        if (previous is null)
+            element.Parent!.AddFirst(comment);
+        else
+            previous.AddAfterSelf(comment);
         if (lineBreak.Length > 0)
-            element.AddBeforeSelf(new XText(lineBreak));
+            comment.AddAfterSelf(new XText(lineBreak));
     }
 
     /// <summary>
