@@ -1,4 +1,5 @@
 """Проверка меню в отдельном сеансе D-Bus без установленной панели."""
+import signal
 import sys
 
 import dbus
@@ -26,9 +27,14 @@ def check_menu(sender, path):
     _, layout = menu.GetLayout(0, -1, ["label"])
     actions = {node[1]["label"]: node[0] for node in layout[2]}
     assert set(actions) == {"Открыть RimLang", "Выход"}
+
+    def exit_after_open():
+        menu.Event(actions["Выход"], "clicked", dbus.Int32(0), 0)
+        loop.quit()
+        return GLib.SOURCE_REMOVE
+
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, exit_after_open)
     menu.Event(actions["Открыть RimLang"], "clicked", dbus.Int32(0), 0)
-    menu.Event(actions["Выход"], "clicked", dbus.Int32(0), 0)
-    loop.quit()
 
 
 name = dbus.service.BusName(watcher, bus)

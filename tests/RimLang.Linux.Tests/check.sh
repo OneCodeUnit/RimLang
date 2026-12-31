@@ -72,6 +72,9 @@ if [[ ${1:-} == x11 ]]; then
     xdotool click 3 sleep 0.3 key Down Return
     wait_for_tabs 4
     xdotool mousemove 16 16 click 3 sleep 0.3 key End Return
+elif [[ ${1:-} == wayland ]]; then
+    # При выходе хост удаляет страницы входа. Обе уже прочитаны подменным браузером.
+    kill -USR1 "$panel"
 elif [[ -z ${panel:-} ]]; then
     kill -TERM "$pid"
 fi
