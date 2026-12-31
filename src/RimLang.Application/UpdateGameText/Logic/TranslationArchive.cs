@@ -5,7 +5,6 @@ namespace RimLang.UpdateGameText.Logic;
 internal static class TranslationArchive
 {
     private const long MaxExpandedBytes = 1024L * 1024 * 1024;
-    private const int MaxEntries = 100_000;
     private static readonly string[] WindowsDeviceNames =
         ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
 
@@ -23,9 +22,9 @@ internal static class TranslationArchive
 
     public static async Task<string> ExtractAsync(string archivePath, string destination, CancellationToken cancellationToken)
     {
-        using ZipArchive archive = ZipFile.OpenRead(archivePath);
-        if (archive.Entries.Count > MaxEntries)
-            throw new InvalidDataException("В архиве перевода слишком много записей.");
+        using FileStream stream = File.OpenRead(archivePath);
+        ZipDirectory.Validate(stream, cancellationToken);
+        using var archive = new ZipArchive(stream);
 
         string destinationRoot = Path.GetFullPath(destination);
         if (!Path.EndsInDirectorySeparator(destinationRoot))

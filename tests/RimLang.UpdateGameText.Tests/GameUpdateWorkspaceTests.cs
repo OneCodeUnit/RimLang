@@ -62,6 +62,33 @@ public sealed class GameUpdateWorkspaceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(65536, false)]
+    [InlineData(100001, false)]
+    [InlineData(100001, true)]
+    public void ZipDirectory_CountsActualHeadersBeforeOpeningZip64(int count, bool understate)
+    {
+        using var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+            for (int i = 0; i < count; i++)
+                zip.CreateEntry("repo/a");
+
+        if (understate)
+        {
+            // В обеих графах числа записей ZIP64 указываем одну запись.
+            stream.Position = stream.Length - 22 - 20 - 56 + 24;
+            using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+            writer.Write(1L);
+            writer.Write(1L);
+        }
+
+        if (count <= 100000)
+            ZipDirectory.Validate(stream, CancellationToken.None);
+        else
+            Assert.Contains("слишком много", Assert.Throws<InvalidDataException>(() =>
+                ZipDirectory.Validate(stream, CancellationToken.None)).Message);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task CheckedInstalledRevisionCanBeReinstalledAfterConfirmation(bool dryRun)
