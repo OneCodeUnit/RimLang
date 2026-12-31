@@ -11,8 +11,9 @@ mkdir "$RIMLANG_SETTINGS_DIRECTORY"
 cat > "$work/xdg-open" <<'BROWSER'
 #!/usr/bin/env bash
 set -eu
-[[ "$1" == http://rimlang-*.localhost:*/launch#* ]]
-printf '%s\n' "${1%%#*}" >> "$RIMLANG_SETTINGS_DIRECTORY/opened"
+[[ $# == 1 && "$1" == /*/RimLang-login-*/login.html ]]
+[[ $(stat -c %a "$1") == 600 && $(stat -c %a "$(dirname "$1")") == 700 ]]
+grep -Eo 'http://rimlang-[a-f0-9]+\.localhost:[0-9]+/launch' "$1" >> "$RIMLANG_SETTINGS_DIRECTORY/opened"
 BROWSER
 chmod +x "$work/xdg-open"
 

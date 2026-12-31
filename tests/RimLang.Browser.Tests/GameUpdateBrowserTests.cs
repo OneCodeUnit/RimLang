@@ -39,13 +39,15 @@ public sealed class GameUpdateBrowserTests
             await using IBrowser browser = await TestBrowser.LaunchAsync(playwright);
             await using IBrowserContext context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = certificate is not null, ServiceWorkers = ServiceWorkerPolicy.Block });
             string origin = host.Address.GetLeftPart(UriPartial.Authority);
-            await context.RouteAsync("**/*", route => new Uri(route.Request.Url).GetLeftPart(UriPartial.Authority) == origin
+            Uri page = host.CreateBrowserFileUri();
+            await context.RouteAsync("**/*", route => route.Request.Url == page.AbsoluteUri || new Uri(route.Request.Url).GetLeftPart(UriPartial.Authority) == origin
                 ? route.ContinueAsync() : route.AbortAsync());
             IPage first = await context.NewPageAsync();
-            try { await first.GotoAsync(host.CreateLaunchUri().AbsoluteUri); }
+            try { await first.GotoAsync(page.AbsoluteUri, new() { WaitUntil = WaitUntilState.Commit }); }
             catch (PlaywrightException) { throw new InvalidOperationException("Браузер не открыл локальную страницу входа."); }
 
             await Button(first, "Перевод игры").ClickAsync();
+            Assert.False(File.Exists(page.LocalPath));
             await Button(first, "Выбрать папку игры").ClickAsync();
             ILocator picker = first.GetByRole(AriaRole.Dialog);
             await TestBrowser.FillAsync(picker.GetByLabel("Абсолютный путь"), game);

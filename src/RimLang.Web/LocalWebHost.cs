@@ -126,19 +126,22 @@ public sealed class LocalWebHost : IAsyncDisposable
         }
     }
 
-    public Uri CreateLaunchUri() => new UriBuilder(Address) { Path = "/launch", Fragment = _tickets.Issue() }.Uri;
+    public Uri CreateLaunchUri() => _tickets.Issue(Address, browserFile: false);
+
+    public Uri CreateBrowserFileUri() => _tickets.Issue(Address, browserFile: true);
 
     public bool TryOpenBrowser()
     {
         try
         {
-            using var browser = Process.Start(new ProcessStartInfo(CreateLaunchUri().AbsoluteUri)
+            using var browser = Process.Start(new ProcessStartInfo(CreateBrowserFileUri().LocalPath)
             {
                 UseShellExecute = true
             });
             return true;
         }
-        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or NotSupportedException)
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or NotSupportedException
+            or IOException or UnauthorizedAccessException)
         {
             // The shell exception can contain the launch URI. Keep it out of logs and dialogs.
             return false;
@@ -159,6 +162,7 @@ public sealed class LocalWebHost : IAsyncDisposable
         }
         finally
         {
+            _tickets.Dispose();
             await _app.DisposeAsync();
         }
     }

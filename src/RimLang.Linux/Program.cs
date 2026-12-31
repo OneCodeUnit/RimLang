@@ -87,7 +87,14 @@ internal static class Program
 
     private static void OpenBrowser(LocalWebHost host)
     {
-        _ = OpenBrowserAsync(host.CreateLaunchUri());
+        try
+        {
+            _ = OpenBrowserAsync(host.CreateBrowserFileUri());
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Console.Error.WriteLine("Не удалось создать временную страницу входа в RimLang.");
+        }
     }
 
     private static async Task OpenBrowserAsync(Uri uri)
@@ -100,13 +107,13 @@ internal static class Program
 
             var start = new ProcessStartInfo(command)
             {
-                // Desktop launchers can echo the full URI, including the one-time ticket.
+                // Не выводим диагностические сообщения внешних программ.
                 RedirectStandardError = true,
                 RedirectStandardOutput = true
             };
             if (command == "gio")
                 start.ArgumentList.Add("open");
-            start.ArgumentList.Add(uri.AbsoluteUri);
+            start.ArgumentList.Add(uri.LocalPath);
             try
             {
                 using Process? process = Process.Start(start);

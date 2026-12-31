@@ -53,7 +53,7 @@ jobs:
         run: |
           xcrun clang -fobjc-arc -framework AppKit tests/RimLang.MacOS.Tests/MenuTests.m -o "$RUNNER_TEMP/MenuTests"
           "$RUNNER_TEMP/MenuTests"
-      - name: Запуск без графического окружения
+      - name: Проверка аргументов запуска и прав страницы входа без графического окружения
         if: runner.os == 'Linux'
         timeout-minutes: 2
         run: bash tests/RimLang.Linux.Tests/check.sh

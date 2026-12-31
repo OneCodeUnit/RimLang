@@ -9,6 +9,28 @@ namespace RimLang.Web.Tests;
 
 public class LocalWebHostTests
 {
+    [Fact]
+    public async Task BrowserPage_IsPrivateAndRemovedWhenHostStops()
+    {
+        Uri page;
+        await using (LocalWebHost host = await StartHostAsync())
+        {
+            page = host.CreateBrowserFileUri();
+            Assert.True(page.IsFile);
+            Assert.Empty(page.Fragment);
+            Assert.Empty(page.Query);
+            Assert.Equal("login.html", Path.GetFileName(page.LocalPath));
+            Assert.True(File.Exists(page.LocalPath));
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(page.LocalPath));
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
+                    File.GetUnixFileMode(Path.GetDirectoryName(page.LocalPath)!));
+            }
+        }
+        Assert.False(File.Exists(page.LocalPath));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
