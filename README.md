@@ -30,7 +30,11 @@ dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER
 dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER=safari --filter FullyQualifiedName~SafariBrowserTests
 ```
 
-Safari доступен для локальной проверки. CI отдельно проверяет меню AppKit на macOS и запуск Linux без панели, с треем X11 и с индикатором Wayland. CI проверяет решение на трёх ОС, затем на Windows проверяет запуск пакета и выполняет тесты интерфейса в Chromium, Firefox и WebKit. Артефакт `RimLang-win-x64` хранится 14 дней.
+Safari доступен для локальной проверки. При пуше, в pull request и при ручном запуске CI проверяет решение на трёх ОС, меню macOS и Linux и веб-интерфейс в Chromium, Firefox и WebKit на Windows.
+
+## Релизные пакеты
+
+Только при публикации релиза на GitHub после успешных проверок CI собирает [пакеты со встроенным .NET](docs/local-host.md#релизные-пакеты) для Windows x64, macOS ARM64 и Linux x64. Архивы доступны в артефактах соответствующего запуска GitHub Actions в течение 14 дней.
 
 ## Запуск
 

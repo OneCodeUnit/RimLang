@@ -15,12 +15,38 @@ concurrency:
 
 jobs:
   verify:
-    name: CI
-    uses: OneCodeUnit/GitHubActions/.github/workflows/dotnet-desktop.yml@latest
-    with:
-      target: RimLang.slnx
-      project: src/RimLang.Windows
-      package: RimLang-win-x64
+    name: Тесты (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet restore RimLang.slnx --force-evaluate --no-http-cache
+      - run: dotnet build RimLang.slnx -c Release --no-restore -p:ContinuousIntegrationBuild=true
+      - run: dotnet test RimLang.slnx -c Release --no-build --logger trx --results-directory TestResults --collect 'Code Coverage;Format=cobertura'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-${{ runner.os }}
+          path: TestResults/
+          retention-days: 7
+      - name: Проверка интерфейса в Chromium, Firefox и WebKit
+        if: runner.os == 'Windows'
+        run: ./.github/scripts/test-browsers.ps1
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        with:
+          name: browser-diagnostics
+          path: TestResults/
+          retention-days: 7
 
   macos-menu:
     runs-on: macos-latest
@@ -50,3 +76,55 @@ jobs:
           apt-get install -y --no-install-recommends dbus-x11 xvfb xauth xdotool stalonetray librsvg2-common libayatana-appindicator3-1 weston python3-dbus python3-gi
           dbus-run-session -- xvfb-run -a bash tests/RimLang.Linux.Tests/check.sh x11
           dbus-run-session -- bash tests/RimLang.Linux.Tests/check.sh wayland
+
+  package:
+    name: Пакет ${{ matrix.rid }}
+    if: github.event_name == 'release' && github.event.action == 'published'
+    needs: [verify, macos-menu, linux-menu]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, project: RimLang.Windows, rid: win-x64 }
+          - { os: macos-latest, project: RimLang.MacOS, rid: osx-arm64 }
+          - { os: ubuntu-latest, project: RimLang.Linux, rid: linux-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PROJECT: ${{ matrix.project }}
+      RID: ${{ matrix.rid }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Сборка с рантаймом .NET
+        shell: bash
+        run: |
+          dotnet publish "src/$PROJECT" -c Release -r "$RID" --self-contained -o "artifacts/$RID"
+          cp LICENSE "artifacts/$RID/"
+          test -s "artifacts/$RID/$PROJECT.staticwebassets.endpoints.json"
+          test -s "artifacts/$RID/wwwroot/launch.js"
+      - name: Проверка запуска Windows
+        if: runner.os == 'Windows'
+        run: ./.github/scripts/verify-package.ps1
+      - name: Проверка файлов и сохранение прав на запуск
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          cd "artifacts/$RID"
+          test -x "$PROJECT"
+          case "$RID" in
+            osx-*) test -s libRimLangMenu.dylib ;;
+            linux-*) test -s rimlang-icon.svg ;;
+          esac
+          tar -czf "../RimLang-$RID.tar.gz" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RimLang-${{ matrix.rid }}
+          path: ${{ runner.os == 'Windows' && 'artifacts/win-x64/' || format('artifacts/RimLang-{0}.tar.gz', matrix.rid) }}
+          archive: ${{ runner.os == 'Windows' }}
+          if-no-files-found: error
+          retention-days: 14
