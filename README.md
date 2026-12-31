@@ -30,7 +30,7 @@ dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER
 dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER=safari --filter FullyQualifiedName~SafariBrowserTests
 ```
 
-Safari доступен для локальной проверки. При пуше, в pull request и при ручном запуске CI проверяет решение на трёх ОС, меню macOS и Linux и веб-интерфейс в Chromium, Firefox и WebKit на Windows.
+Safari доступен для локальной проверки. В матрице `verify` CI собирает решение и запускает тесты на трёх ОС. В том же задании на macOS проверяется меню AppKit, на Linux — запуск без панели, трей X11 и индикатор Wayland, на Windows — веб-интерфейс в Chromium, Firefox и WebKit.
 
 ## Релизные пакеты
 

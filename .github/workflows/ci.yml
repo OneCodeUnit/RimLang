@@ -47,40 +47,34 @@ jobs:
           name: browser-diagnostics
           path: TestResults/
           retention-days: 7
-
-  macos-menu:
-    runs-on: macos-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
       - name: Проверка меню AppKit
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
         run: |
           xcrun clang -fobjc-arc -framework AppKit tests/RimLang.MacOS.Tests/MenuTests.m -o "$RUNNER_TEMP/MenuTests"
           "$RUNNER_TEMP/MenuTests"
-
-  linux-menu:
-    runs-on: ubuntu-latest
-    container: mcr.microsoft.com/dotnet/sdk:11.0
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
       - name: Запуск без графического окружения
-        run: |
-          dotnet build src/RimLang.Linux -c Release
-          bash tests/RimLang.Linux.Tests/check.sh
+        if: runner.os == 'Linux'
+        timeout-minutes: 2
+        run: bash tests/RimLang.Linux.Tests/check.sh
       - name: Проверка трея X11 и индикатора Wayland
-        env:
-          DEBIAN_FRONTEND: noninteractive
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
         run: |
+          docker run --rm -i -e DEBIAN_FRONTEND=noninteractive \
+            -v "$PWD:$PWD:ro" -w "$PWD" \
+            -v "$HOME/.nuget/packages:$HOME/.nuget/packages:ro" \
+            mcr.microsoft.com/dotnet/sdk:11.0 bash -se <<'EOF'
           apt-get update
           apt-get install -y --no-install-recommends dbus-x11 xvfb xauth xdotool stalonetray librsvg2-common libayatana-appindicator3-1 weston python3-dbus python3-gi
           dbus-run-session -- xvfb-run -a bash tests/RimLang.Linux.Tests/check.sh x11
           dbus-run-session -- bash tests/RimLang.Linux.Tests/check.sh wayland
+          EOF
 
   package:
     name: Пакет ${{ matrix.rid }}
     if: github.event_name == 'release' && github.event.action == 'published'
-    needs: [verify, macos-menu, linux-menu]
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
