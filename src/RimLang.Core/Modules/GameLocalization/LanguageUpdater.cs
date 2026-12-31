@@ -11,12 +11,6 @@ public class LanguageUpdater : ILanguageUpdater
 {
     private readonly IGitHubService _gitHubService;
 
-    // Распакованный архив кладём в %TEMP%: относительный путь создавал папку
-    // в рабочем каталоге процесса, а он зависит от способа запуска приложения.
-    private static readonly string TempRoot =
-        Path.Combine(Path.GetTempPath(), "RimLangKit.GameText");
-
-    // Поля экземпляра вместо прежних static-полей
     private string _tempSha = string.Empty;
     private string _tempDir = string.Empty;
 
@@ -50,20 +44,23 @@ public class LanguageUpdater : ILanguageUpdater
 
     public async Task<OperationResult> DownloadUpdateAsync(string repo)
     {
-        Stream? stream = await _gitHubService.GetArchiveAsync(repo);
+        ClearDownload();
+        using Stream? stream = await _gitHubService.GetArchiveAsync(repo);
         if (stream is null)
-        {
-            _tempDir = string.Empty;
             return OperationResult.Fail("Загрузка перевода: Ошибка получения данных с GitHub. Что-то с интернетом?");
+
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("RimLang-translation-");
+        try
+        {
+            using var zipArchive = new ZipArchive(stream);
+            zipArchive.ExtractToDirectory(temp.FullName);
+            _tempDir = temp.FullName;
         }
-
-        _tempDir = TempRoot;
-        if (Directory.Exists(_tempDir))
-            Directory.Delete(_tempDir, true);
-
-        ZipArchive zipArchive = new(stream);
-        zipArchive.ExtractToDirectory(_tempDir);
-        stream.Close();
+        catch
+        {
+            temp.Delete(recursive: true);
+            throw;
+        }
 
         return OperationResult.Ok("Новая версия перевода загружена и извлечена");
     }
@@ -126,12 +123,20 @@ public class LanguageUpdater : ILanguageUpdater
             }
         }
 
-        Directory.Delete(_tempDir, recursive: true);
+        ClearDownload();
         result += dryRun
             ? $"{Environment.NewLine}Проверка завершена: файлы игры не изменены."
             : $"{Environment.NewLine}Обновление завершено!";
 
         return Task.FromResult(OperationResult.Ok(result));
+    }
+
+    private void ClearDownload()
+    {
+        string path = _tempDir;
+        _tempDir = string.Empty;
+        if (path.Length > 0 && Directory.Exists(path))
+            Directory.Delete(path, recursive: true);
     }
 
     private static void FolderUpdate(string module, string language, string dirEntry, string dataPath)

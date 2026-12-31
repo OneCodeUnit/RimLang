@@ -35,7 +35,7 @@ public class GameUpdateBaselineTests
         var github = new FixtureGitHubService(Path.Combine(fixtures, "archive.zip"));
         var log = new List<string>();
         using var extraction = new TemporaryDirectory();
-        // The source updater uses a process-wide extraction path derived from the OS temp directory.
+        // Изолируем временные файлы обновления на время теста.
         string[] tempVariables = OperatingSystem.IsWindows() ? ["TEMP", "TMP"] : ["TMPDIR"];
         string?[] savedValues = tempVariables.Select(Environment.GetEnvironmentVariable).ToArray();
         try

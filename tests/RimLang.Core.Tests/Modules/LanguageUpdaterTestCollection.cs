@@ -15,7 +15,7 @@ public sealed class LanguageUpdaterTempDirectory : IDisposable
 
     public LanguageUpdaterTempDirectory()
     {
-        // The original updater derives a shared extraction path from the process temp directory.
+        // Изолируем временные файлы обновления на время теста.
         _originalValues = _variables.Select(Environment.GetEnvironmentVariable).ToArray();
         try
         {

@@ -52,6 +52,25 @@ public class LanguageUpdaterTests
     }
 
     [Fact]
+    public async Task Downloads_AreIsolatedAndLeaveExistingTempFolderAlone()
+    {
+        using var dir = new TempDirectory();
+        string game = CreateGame(dir, "Core", "Royalty");
+        string legacy = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "RimLangKit.GameText")).FullName;
+        string marker = Path.Combine(legacy, "marker");
+        File.WriteAllText(marker, "keep");
+        var first = new LanguageUpdater(new FakeGitHubService { Archive = CreateArchive("Core") });
+        var second = new LanguageUpdater(new FakeGitHubService { Archive = CreateArchive("Royalty") });
+        await first.DownloadUpdateAsync(Repo);
+        await second.DownloadUpdateAsync(Repo);
+
+        Assert.Equal("keep", File.ReadAllText(marker));
+        Assert.Contains("Core", (await first.ApplyUpdateAsync(game, "Russian")).Message);
+        Assert.Contains("Royalty", (await second.ApplyUpdateAsync(game, "Russian")).Message);
+        Assert.Empty(Directory.GetDirectories(Path.GetTempPath(), "RimLang-translation-*"));
+    }
+
+    [Fact]
     public async Task CheckVersionAsync_NoAnswerFromGitHub_Fails()
     {
         var sut = new LanguageUpdater(new FakeGitHubService());
