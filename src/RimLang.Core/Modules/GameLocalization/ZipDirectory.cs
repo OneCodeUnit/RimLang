@@ -1,6 +1,6 @@
 using static System.Buffers.Binary.BinaryPrimitives;
 
-namespace RimLang.UpdateGameText.Logic;
+namespace RimLang.Core.Modules.GameLocalization;
 
 internal static class ZipDirectory
 {

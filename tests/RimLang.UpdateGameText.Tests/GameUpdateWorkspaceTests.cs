@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using RimLang.Application.Files;
 using RimLang.UpdateGameText;
 using RimLang.UpdateGameText.Logic;
+using RimLang.Core.Modules.GameLocalization;
 
 namespace RimLang.UpdateGameText.Tests;
 

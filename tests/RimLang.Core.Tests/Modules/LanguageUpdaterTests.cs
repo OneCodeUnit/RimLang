@@ -2,6 +2,7 @@ using RimLang.Core.Models.GitHub;
 using RimLang.Core.Modules.GameLocalization;
 using RimLang.Core.Services;
 using RimLang.Core.Tests.Helpers;
+using System;
 using System.IO;
 using System.IO.Compression;
 using System.Threading.Tasks;
@@ -49,6 +50,26 @@ public class LanguageUpdaterTests
         foreach (string module in modules)
             Directory.CreateDirectory(Path.Combine(dir.Path, "Data", module, "Languages"));
         return dir.Path;
+    }
+
+    [Fact]
+    public async Task Download_RejectsExcessiveExpandedSizeAndClearsPreviousDownload()
+    {
+        using var dir = new TempDirectory();
+        string game = CreateGame(dir, "Core");
+        var github = new FakeGitHubService { Archive = CreateArchive("Core") };
+        var sut = new LanguageUpdater(github);
+        Assert.True((await sut.DownloadUpdateAsync(Repo)).IsSuccess);
+
+        // Изменяем только заявленный размер записи, без распаковки больших данных.
+        byte[] archive = github.Archive!;
+        int header = archive.AsSpan().IndexOf("PK\x01\x02"u8);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(archive.AsSpan(header + 24), 1073741825);
+        var result = await sut.DownloadUpdateAsync(Repo);
+        Assert.False(result.IsSuccess);
+        Assert.Contains("1 ГиБ", result.Message);
+        Assert.False((await sut.ApplyUpdateAsync(game, "Russian")).IsSuccess);
+        Assert.Empty(Directory.GetDirectories(Path.GetTempPath(), "RimLang-translation-*"));
     }
 
     [Fact]

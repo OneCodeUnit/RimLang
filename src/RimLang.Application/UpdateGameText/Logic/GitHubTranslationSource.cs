@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using RimLang.Core.Modules.GameLocalization;
 
 namespace RimLang.UpdateGameText.Logic;
 
@@ -12,8 +13,6 @@ public interface IGameTranslationSource
 
 public sealed class GitHubTranslationSource(HttpClient client) : IGameTranslationSource
 {
-    private const long MaxDownloadBytes = 512L * 1024 * 1024;
-
     internal static bool IsRepositoryName(string repository) =>
         Regex.IsMatch(repository, @"\A[A-Za-z0-9-]{1,39}/[A-Za-z0-9_.-]{1,100}\z") &&
         !repository.EndsWith("/.", StringComparison.Ordinal) && !repository.EndsWith("/..", StringComparison.Ordinal);
@@ -46,16 +45,7 @@ public sealed class GitHubTranslationSource(HttpClient client) : IGameTranslatio
             HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         response.EnsureSuccessStatusCode();
         await using Stream source = await response.Content.ReadAsStreamAsync(timeout.Token);
-        byte[] buffer = new byte[81920];
-        long totalBytes = 0;
-        int read;
-        while ((read = await source.ReadAsync(buffer, timeout.Token)) > 0)
-        {
-            totalBytes += read;
-            if (totalBytes > MaxDownloadBytes)
-                throw new InvalidDataException("Архив перевода превышает 512 МиБ.");
-            await destination.WriteAsync(buffer.AsMemory(0, read), timeout.Token);
-        }
+        await TranslationArchive.CopyDownloadAsync(source, destination, timeout.Token);
     }
 
     private static string RepositoryUrl(string repository) => IsRepositoryName(repository)

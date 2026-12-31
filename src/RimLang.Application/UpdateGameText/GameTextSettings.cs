@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using RimLang.UpdateGameText.Logic;
+using RimLang.Core.Modules.GameLocalization;
 
 namespace RimLang.UpdateGameText;
 

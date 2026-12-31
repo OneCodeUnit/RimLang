@@ -1,5 +1,6 @@
 using RimLang.Application.Files;
 using System.Text.Json;
+using RimLang.Core.Modules.GameLocalization;
 
 namespace RimLang.UpdateGameText.Logic;
 

@@ -49,9 +49,7 @@ public class GitHubService : IGitHubService
     {
         try
         {
-            var response = await _httpClient.GetAsync($"https://github.com/{repo}/archive/refs/heads/{branch}.zip");
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsStreamAsync();
+            return await _httpClient.GetStreamAsync($"https://github.com/{repo}/archive/refs/heads/{branch}.zip");
         }
         catch
         {

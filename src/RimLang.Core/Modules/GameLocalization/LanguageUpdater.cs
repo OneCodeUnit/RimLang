@@ -1,6 +1,5 @@
 using RimLang.Core.Common;
 using RimLang.Core.Services;
-using System.IO.Compression;
 
 namespace RimLang.Core.Modules.GameLocalization;
 
@@ -52,9 +51,19 @@ public class LanguageUpdater : ILanguageUpdater
         DirectoryInfo temp = Directory.CreateTempSubdirectory("RimLang-translation-");
         try
         {
-            using var zipArchive = new ZipArchive(stream);
-            zipArchive.ExtractToDirectory(temp.FullName);
+            string archivePath = Path.Combine(temp.FullName, "translation.zip");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            await using (var output = new FileStream(archivePath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                await TranslationArchive.CopyDownloadAsync(stream, output, timeout.Token);
+
+            await TranslationArchive.ExtractAsync(archivePath, Path.Combine(temp.FullName, "extracted"), CancellationToken.None);
+            File.Delete(archivePath);
             _tempDir = temp.FullName;
+        }
+        catch (Exception error) when (error is InvalidDataException or IOException or HttpRequestException or OperationCanceledException)
+        {
+            temp.Delete(recursive: true);
+            return OperationResult.Fail($"Загрузка перевода: {error.Message}");
         }
         catch
         {
@@ -83,7 +92,7 @@ public class LanguageUpdater : ILanguageUpdater
             return Task.FromResult(
                 OperationResult.Fail("Перевод не загружен. Сначала выполните загрузку обновления."));
 
-        string[] baseDir = Directory.GetDirectories(_tempDir);
+        string[] baseDir = Directory.GetDirectories(Path.Combine(_tempDir, "extracted"));
         if (baseDir.Length == 0)
             return Task.FromResult(
                 OperationResult.Fail("Архив с переводом пуст: распаковка не дала ни одной папки."));

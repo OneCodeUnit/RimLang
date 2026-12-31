@@ -1,6 +1,6 @@
 using System.IO.Compression;
 
-namespace RimLang.UpdateGameText.Logic;
+namespace RimLang.Core.Modules.GameLocalization;
 
 internal static class TranslationArchive
 {
@@ -8,9 +8,32 @@ internal static class TranslationArchive
     private static readonly string[] WindowsDeviceNames =
         ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
 
+    private const long MaxDownloadBytes = 512L * 1024 * 1024;
+
+    internal static bool IsValidLanguageName(string language) =>
+        !string.IsNullOrWhiteSpace(language) &&
+        language.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+        language.IndexOfAny(['/', '\\']) < 0 &&
+        language != "." &&
+        language != "..";
+
+    internal static async Task CopyDownloadAsync(Stream source, Stream destination, CancellationToken token)
+    {
+        byte[] buffer = new byte[81920];
+        long totalBytes = 0;
+        int read;
+        while ((read = await source.ReadAsync(buffer, token)) > 0)
+        {
+            totalBytes += read;
+            if (totalBytes > MaxDownloadBytes)
+                throw new InvalidDataException("Архив перевода превышает 512 МиБ.");
+            await destination.WriteAsync(buffer.AsMemory(0, read), token);
+        }
+    }
+
     internal static bool IsPathSegment(string name)
     {
-        if (!GameFolder.IsValidLanguageName(name) || name.IndexOfAny(['<', '>', ':', '"', '|', '?', '*']) >= 0 ||
+        if (!IsValidLanguageName(name) || name.IndexOfAny(['<', '>', ':', '"', '|', '?', '*']) >= 0 ||
             name.Any(char.IsControl) || name.EndsWith('.') || name.EndsWith(' '))
             return false;
 
@@ -58,6 +81,8 @@ internal static class TranslationArchive
                 continue;
             }
 
+            if (entry.Length < 0 || entry.Length > remainingBytes)
+                throw new InvalidDataException("Превышен лимит распаковки архива в 1 ГиБ.");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await using Stream source = entry.Open();
             await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);

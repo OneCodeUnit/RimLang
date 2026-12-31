@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using RimLang.Core.Modules.GameLocalization;
 
 namespace RimLang.UpdateGameText.Logic;
 
@@ -30,12 +31,7 @@ public static class GameFolder
     /// Проверяет, что значение — имя одной папки. Иначе путь может выйти за пределы
     /// каталога Languages, а удаление перевода — снести модуль игры целиком.
     /// </summary>
-    public static bool IsValidLanguageName(string language) =>
-        !string.IsNullOrWhiteSpace(language) &&
-        language.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
-        language.IndexOfAny(['/', '\\']) < 0 &&
-        language != "." &&
-        language != "..";
+    public static bool IsValidLanguageName(string language) => TranslationArchive.IsValidLanguageName(language);
 
     /// <summary>
     /// Можно ли запускать обновление: игра найдена, репозиторий и название языка заданы корректно.
