@@ -4,7 +4,7 @@
 
 ## Сборка и тесты
 
-Из корня репозитория на Windows, macOS или Linux с установленным SDK .NET 11 выполните:
+Из корня репозитория на Windows, macOS или Linux с установленным SDK .NET 11 выполните следующие команды. На macOS для сборки меню также нужны Xcode Command Line Tools (`xcode-select --install`).
 
 ```sh
 dotnet restore RimLang.slnx
@@ -30,7 +30,7 @@ dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER
 dotnet test tests/RimLang.Browser.Tests -c Release --no-build -e RIMLANG_BROWSER=safari --filter FullyQualifiedName~SafariBrowserTests
 ```
 
-Safari доступен для локальной проверки. CI проверяет решение на трёх ОС, затем на Windows проверяет запуск пакета и выполняет тесты интерфейса в Chromium, Firefox и WebKit. Артефакт `RimLang-win-x64` хранится 14 дней.
+Safari доступен для локальной проверки. На macOS в CI отдельно проверяется меню AppKit. CI проверяет решение на трёх ОС, затем на Windows проверяет запуск пакета и выполняет тесты интерфейса в Chromium, Firefox и WebKit. Артефакт `RimLang-win-x64` хранится 14 дней.
 
 ## Запуск
 
@@ -38,4 +38,12 @@ Safari доступен для локальной проверки. CI пров�
 dotnet run --project src/RimLang.Web
 ```
 
-[Windows-поставка, запуск и VS Code](docs/local-host.md) · [Перенос настроек из WinForms](docs/settings.md) · [Перевод игры](docs/game-update.md)
+Для запуска со значком в строке меню macOS выполните
+
+```sh
+dotnet run --project src/RimLang.MacOS
+```
+
+Щелчок открывает RimLang в браузере. Правый щелчок или Control‑щелчок показывает меню с командами «Открыть RimLang» и «Выход».
+
+[Запуск на macOS и Windows, поставка и VS Code](docs/local-host.md) · [Перенос настроек из WinForms](docs/settings.md) · [Перевод игры](docs/game-update.md)

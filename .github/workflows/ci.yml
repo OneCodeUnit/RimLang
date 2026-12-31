@@ -21,3 +21,13 @@ jobs:
       target: RimLang.slnx
       project: src/RimLang.Windows
       package: RimLang-win-x64
+
+  macos-menu:
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверка меню AppKit
+        run: |
+          xcrun clang -fobjc-arc -framework AppKit tests/RimLang.MacOS.Tests/MenuTests.m -o "$RUNNER_TEMP/MenuTests"
+          "$RUNNER_TEMP/MenuTests"

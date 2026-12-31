@@ -21,6 +21,14 @@
             "console": "integratedTerminal"
         },
         {
+            "name": "RimLang в строке меню (macOS)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "RimLang: build",
+            "program": "${workspaceFolder}/src/RimLang.MacOS/bin/Debug/net11.0/RimLang.MacOS",
+            "cwd": "${workspaceFolder}"
+        },
+        {
             "name": "RimLang в трее (Windows)",
             "type": "coreclr",
             "request": "launch",

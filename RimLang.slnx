@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/RimLang.Application/RimLang.Application.csproj" />
     <Project Path="src/RimLang.Core/RimLang.Core.csproj" />
+    <Project Path="src/RimLang.MacOS/RimLang.MacOS.csproj" />
     <Project Path="src/RimLang.Web/RimLang.Web.csproj" />
     <Project Path="src/RimLang.Windows/RimLang.Windows.csproj" />
   </Folder>
