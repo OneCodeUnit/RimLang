@@ -12,6 +12,29 @@ public class ModKitWorkspaceTests
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     [Fact]
+    public void FileValidation_RejectsUnixPipeEvenForSave()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        DirectoryInfo temp = Directory.CreateTempSubdirectory("RimLang-pipe-");
+        try
+        {
+            string root = LocalPathPicker.ResolveDirectory(temp.FullName);
+            string pipe = Path.Combine(root, "Blocked.xml");
+            using var process = Process.Start(new ProcessStartInfo("mkfifo") { ArgumentList = { pipe } })!;
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+            Assert.Throws<IOException>(() => LocalPathPicker.RequireFileWithin(root, pipe));
+            Assert.Throws<IOException>(() => LocalPathPicker.SelectFile(pipe, PathPickerMode.SaveFile));
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Encoding_SkipsLinkedSubtreesAndKeepsOtherLanguages()
     {
         DirectoryInfo temp = Directory.CreateTempSubdirectory("RimLang-links-");

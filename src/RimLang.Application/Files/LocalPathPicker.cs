@@ -90,7 +90,8 @@ public static class LocalPathPicker
             return;
         }
 
-        if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory | FileAttributes.Device)) != 0)
+        if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory | FileAttributes.Device)) != 0 ||
+            (!OperatingSystem.IsWindows() && !UnixFileType.IsRegular(fullPath)))
             throw new IOException("Выбранный путь должен вести к обычному файлу без ссылок.");
     }
 
